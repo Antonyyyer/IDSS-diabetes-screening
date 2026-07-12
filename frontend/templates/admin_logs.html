@@ -1,0 +1,197 @@
+{% extends "base.html" %}
+
+{% block title %}系统日志 - IDSS{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12 d-flex justify-content-between align-items-center">
+            <div>
+                <h2 class="fw-bold">📋 系统日志</h2>
+                <p class="text-muted">查看所有用户操作记录（仅管理员可见）</p>
+            </div>
+            <div>
+                    <button class="btn btn-outline-danger" onclick="clearLogs()">
+                        <i class="bi bi-trash"></i> 清理旧日志
+                    </button>
+                    <a href="/admin/dashboard" class="btn btn-outline-secondary">
+                        <i class="bi bi-arrow-left"></i> 返回
+                    </a>
+                </div>
+                </div>
+            </div>
+
+    <!-- 筛选栏 -->
+    <div class="card mb-4">
+        <div class="card-body py-2">
+            <div class="row g-2 align-items-center">
+                <div class="col-md-3">
+                    <input type="text" class="form-control form-control-sm" placeholder="操作类型筛选（如 login）"
+                           id="filterAction" oninput="loadLogs()">
+                        </div>
+                <div class="col-md-2">
+                    <select class="form-select form-select-sm" id="filterRole" onchange="loadLogs()">
+                        <option value="">全部角色</option>
+                        <option value="admin">管理员</option>
+                        <option value="doctor">医生</option>
+                        <option value="patient">患者</option>
+                            </select>
+                        </div>
+                <div class="col-md-2">
+                    <select class="form-select form-select-sm" id="filterLimit" onchange="loadLogs()">
+                        <option value="200">最近 200 条</option>
+                        <option value="500">最近 500 条</option>
+                        <option value="1000">最近 1000 条</option>
+                            </select>
+                        </div>
+                <div class="col-md-3">
+                    <span class="text-muted small" id="logCount">加载中...</span>
+                        </div>
+                <div class="col-md-2 text-end">
+                    <button class="btn btn-sm btn-outline-primary" onclick="loadLogs()">
+                        <i class="bi bi-arrow-clockwise"></i> 刷新
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+    <!-- 日志表格 -->
+    <div class="card">
+        <div class="card-body p-0">
+            <div class="table-responsive" style="max-height: 70vh; overflow-y: auto;">
+                <table class="table table-hover table-sm mb-0" id="logsTable">
+                    <thead class="table-light sticky-top">
+                        <tr>
+                            <th style="width:60px">ID</th>
+                            <th style="width:100px">用户ID</th>
+                            <th style="width:120px">用户名</th>
+                            <th style="width:80px">角色</th>
+                            <th style="width:140px">操作类型</th>
+                            <th>详情</th>
+                            <th style="width:160px">时间</th>
+                                </tr>
+                            </thead>
+                    <tbody id="logsBody">
+                        <tr><td colspan="7" class="text-center text-muted py-5">正在加载...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 清理日志确认模态框 -->
+<div class="modal fade" id="clearLogsModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h6 class="modal-title">清理旧日志</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+            <div class="modal-body">
+                <label class="form-label small">保留最近多少天的日志？</label>
+                <input type="number" class="form-control" id="clearDays" value="90" min="7" max="365">
+                <div class="form-text">最少保留7天，默认90天</div>
+                    </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="confirmClearLogs()">确认清理</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let allLogs = [];
+
+async function loadLogs() {
+    const action = document.getElementById('filterAction').value.trim();
+    const role = document.getElementById('filterRole').value;
+    const limit = document.getElementById('filterLimit').value;
+    
+    let url = `/api/admin/logs?limit=${limit}`;
+    if (action) url += `&action=${encodeURIComponent(action)}`;
+    if (role) url += `&role=${encodeURIComponent(role)}`;
+    
+    try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!data.success) { alert('加载失败：' + data.message); return; }
+        allLogs = data.data;
+        renderLogs();
+    } catch (err) {
+        alert('网络错误：' + err.message);
+    }
+}
+
+function renderLogs() {
+    const tbody = document.getElementById('logsBody');
+    document.getElementById('logCount').textContent = `共 ${allLogs.length} 条记录`;
+    
+    if (!allLogs.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-5">暂无日志记录</td></tr>';
+        return;
+    }
+    
+    tbody.innerHTML = allLogs.map(log => {
+        const roleBadge = log.role === 'admin' ? 'bg-danger' :
+                          log.role === 'doctor' ? 'bg-warning text-dark' : 'bg-success';
+        const roleText = log.role === 'admin' ? '管理员' :
+                        log.role === 'doctor' ? '医生' : '患者';
+        const time = log.created_at ? log.created_at.replace('T', ' ').slice(0, 19) : '-';
+        
+        return `<tr>
+            <td><small class="text-muted">${log.id}</small></td>
+            <td><small>${log.user_id || '-'}</small></td>
+            <td><strong>${escHtml(log.username || '-')}</strong></td>
+            <td><span class="badge ${roleBadge}">${roleText}</span></td>
+            <td><code class="small">${escHtml(log.action || '')}</code></td>
+            <td><small class="text-muted">${escHtml((log.detail || '').slice(0, 100))}</small></td>
+            <td><small class="text-muted">${time}</small></td>
+        </tr>`;
+    }).join('');
+}
+
+function escHtml(s) {
+    return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function clearLogs() {
+    const modal = new bootstrap.Modal(document.getElementById('clearLogsModal'));
+    modal.show();
+}
+
+async function confirmClearLogs() {
+    const days = parseInt(document.getElementById('clearDays').value) || 90;
+    if (days < 7) { alert('最少保留7天'); return; }
+    if (!confirm(`确认清理 ${days} 天前的日志？此操作不可恢复！`)) return;
+    
+    try {
+        const res = await fetch('/api/admin/logs/clear', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({days})
+        });
+        const data = await res.json();
+        if (data.success) {
+            alert(data.message);
+            bootstrap.Modal.getInstance(document.getElementById('clearLogsModal')).hide();
+            loadLogs();
+        } else {
+            alert('清理失败：' + data.message);
+        }
+    } catch (err) {
+        alert('网络错误：' + err.message);
+    }
+}
+
+// 页面加载时自动加载
+loadLogs();
+</script>
+
+{% endblock %}

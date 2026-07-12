@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+
+{% block title %}我的报告 - IDSS{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <h2 class="fw-bold">📋 我的筛查报告</h2>
+            <p class="text-muted">查看您所有的糖尿病风险评估记录</p>
+        </div>
+    </div>
+
+    <!-- 筛选栏 -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row align-items-center">
+                <div class="col-md-8">
+                    <div class="btn-group" role="group">
+                        <button class="btn btn-outline-primary active" onclick="filterReports('all', this)">
+                            全部 <span class="badge bg-secondary">{{ patients|length }}</span>
+                        </button>
+                        <button class="btn btn-outline-success" onclick="filterReports('low', this)">
+                            低风险 <span class="badge bg-success">{{ stats.low_risk or 0 }}</span>
+                        </button>
+                        <button class="btn btn-outline-warning" onclick="filterReports('medium', this)">
+                            中风险 <span class="badge bg-warning">{{ stats.medium_risk or 0 }}</span>
+                        </button>
+                        <button class="btn btn-outline-danger" onclick="filterReports('high', this)">
+                            高风险 <span class="badge bg-danger">{{ stats.high_risk or 0 }}</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="col-md-4 text-end">
+                    <a href="/patient/screening" class="btn btn-primary">
+                        <i class="bi bi-plus-circle"></i> 新筛查
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 报告列表 -->
+    {% if patients and patients|length > 0 %}
+    <div class="row" id="reportsList">
+        {% for p in patients %}
+        <div class="col-md-6 col-lg-4 mb-4 report-card" 
+             data-level="{% if '低' in (p.risk_level or '') %}low{% elif '中' in (p.risk_level or '') %}medium{% else %}high{% endif %}">
+            <div class="card h-100" style="border-radius: 12px; transition: transform 0.2s;">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-start mb-3">
+                        <div>
+                            <h5 class="card-title mb-1">{{ p.name }}</h5>
+                            <small class="text-muted">
+                                <i class="bi bi-calendar"></i> {{ p.created_at[:10] if p.created_at else '-' }}
+                                {% if p.created_at and p.created_at|length > 10 %}
+                                {{ p.created_at[11:19] }}
+                                {% endif %}
+                            </small>
+                        </div>
+                        {% set level = p.risk_level or '' %}
+                        <span class="risk-badge {% if '低' in level %}risk-low{% elif '中' in level %}risk-medium{% elif '高' in level and '极' not in level %}risk-high{% else %}risk-critical{% endif %}">
+                            {{ level }}
+                        </span>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="progress" style="height: 10px; border-radius: 5px;">
+                            {% set score = p.risk_score or 0 %}
+                            {% set bar_color = '#27ae60' if score < 30 else ('#f39c12' if score < 60 else ('#e74c3c' if score < 80 else '#c0392b')) %}
+                            <div class="progress-bar" role="progressbar" 
+                                 style="width: {{ score }}%; background-color: {{ bar_color }};" 
+                                 aria-valuenow="{{ score }}" aria-valuemin="0" aria-valuemax="100">
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-between mt-1">
+                            <small class="text-muted">风险评分</small>
+                            <small class="fw-bold">{{ "%.1f"|format(p.risk_score) if p.risk_score else '-' }}%</small>
+                        </div>
+                    </div>
+
+                    {% if p.dr_label %}
+                    <div class="alert alert-info py-2 px-3 mb-3 small">
+                        <i class="bi bi-eye"></i> <strong>DR分级：</strong>{{ p.dr_label }}
+                    </div>
+                    {% endif %}
+
+                    {% if p.doctor_advice %}
+                    <div class="alert alert-warning py-2 px-3 mb-3 small">
+                        <i class="bi bi-prescription2"></i> <strong>医嘱：</strong>{{ p.doctor_advice[:50] }}...
+                    </div>
+                    {% endif %}
+
+                    <div class="d-flex gap-2">
+                        <a href="/patient/report/{{ p.id }}" class="btn btn-sm btn-primary flex-grow-1">
+                            <i class="bi bi-eye"></i> 查看详情
+                        </a>
+                        <a href="/api/report/{{ p.id }}" class="btn btn-sm btn-outline-primary">
+                            <i class="bi bi-download"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="card">
+        <div class="card-body text-center py-5">
+            <i class="bi bi-inbox" style="font-size: 4rem; color: #bdc3c7;"></i>
+            <h4 class="mt-3 text-muted">暂无筛查记录</h4>
+            <p class="text-muted">完成您的第一次糖尿病风险评估吧</p>
+            <a href="/patient/screening" class="btn btn-primary mt-2">
+                <i class="bi bi-clipboard-plus"></i> 开始筛查
+            </a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+function filterReports(level, btn) {
+    // 更新按钮状态
+    document.querySelectorAll('.btn-group .btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    
+    // 筛选卡片
+    const cards = document.querySelectorAll('.report-card');
+    cards.forEach(card => {
+        if (level === 'all' || card.dataset.level === level) {
+            card.style.display = '';
+        } else {
+            card.style.display = 'none';
+        }
+    });
+}
+
+// 卡片悬停效果
+document.querySelectorAll('.report-card .card').forEach(card => {
+    card.addEventListener('mouseenter', function() {
+        this.style.transform = 'translateY(-5px)';
+        this.style.boxShadow = '0 10px 25px rgba(0,0,0,0.15)';
+    });
+    card.addEventListener('mouseleave', function() {
+        this.style.transform = '';
+        this.style.boxShadow = '';
+    });
+});
+</script>
+
+{% endblock %}

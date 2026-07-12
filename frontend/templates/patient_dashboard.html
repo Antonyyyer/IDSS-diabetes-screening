@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+
+{% block title %}患者首页 - IDSS{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <h2 class="fw-bold">👋 欢迎回来，{{ user.real_name or user.username }}</h2>
+            <p class="text-muted">这是您的健康管理中心</p>
+        </div>
+    </div>
+
+    <!-- 统计卡片 -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="stat-card stat-card-primary">
+                <i class="bi bi-clipboard-data"></i>
+                <h3>{{ stats.total }}</h3>
+                <p>筛查次数</p>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card stat-card-success">
+                <i class="bi bi-check-circle"></i>
+                <h3>{{ stats.low or 0 }}</h3>
+                <p>低风险</p>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card stat-card-warning">
+                <i class="bi bi-exclamation-triangle"></i>
+                <h3>{{ (stats.medium or 0) + (stats.high or 0) }}</h3>
+                <p>中/高风险</p>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card stat-card-danger">
+                <i class="bi bi-bell"></i>
+                <h3>{{ unread_count or 0 }}</h3>
+                <p>未读通知</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- 快速操作 -->
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">快速操作</div>
+                <div class="card-body">
+                    <div class="d-grid gap-3">
+                        <a href="/patient/screening" class="btn btn-primary btn-lg">
+                            <i class="bi bi-clipboard-plus"></i> 开始自助筛查
+                        </a>
+                        <a href="/patient/reports" class="btn btn-outline-primary">
+                            <i class="bi bi-file-medical"></i> 查看我的报告
+                        </a>
+                        <a href="/patient/notifications" class="btn btn-outline-warning">
+                            <i class="bi bi-bell"></i> 查看通知
+                            {% if unread_count and unread_count > 0 %}
+                            <span class="badge bg-danger">{{ unread_count }}</span>
+                            {% endif %}
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 我的主治医生 -->
+            <div class="card mt-3">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>👨‍⚕️ 我的主治医生</span>
+                    {% if primary_doctor %}
+                    <span class="badge bg-success">已绑定</span>
+                    {% else %}
+                    <span class="badge bg-warning text-dark">未绑定</span>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    {% if primary_doctor %}
+                    <div class="mb-3 p-3" style="background:#eaf7ea;border-radius:10px;border-left:4px solid #27ae60;">
+                        <h6 class="mb-1">{{ primary_doctor.real_name }}</h6>
+                        <small class="text-muted">{{ primary_doctor.phone or '暂无电话' }}</small>
+                        <div class="mt-2">
+                            <span class="badge bg-primary"><i class="bi bi-check-circle"></i> 主治医生</span>
+                        </div>
+                    </div>
+                    <button class="btn btn-sm btn-outline-danger w-100" onclick="changeDoctor()">
+                        <i class="bi bi-arrow-repeat"></i> 更换主治医生
+                    </button>
+                    {% else %}
+                    <p class="text-muted small mb-3">
+                        <i class="bi bi-info-circle"></i> 您尚未绑定主治医生。绑定后医生可为您查看报告并开具医嘱。
+                    </p>
+                    {% endif %}
+
+                    <div id="doctorSelectPanel" style="display:{% if primary_doctor %}none{% else %}block{% endif %};">
+                        <hr class="my-2">
+                        <label class="form-label small fw-bold">选择医生</label>
+                        <select id="doctorSelect" class="form-select form-select-sm mb-2">
+                            <option value="">-- 请选择医生 --</option>
+                            {% for doc in all_doctors %}
+                            <option value="{{ doc.id }}">{{ doc.real_name }} {% if doc.phone %}({{ doc.phone }}){% endif %}</option>
+                            {% endfor %}
+                        </select>
+                        <button class="btn btn-sm btn-primary w-100" onclick="submitDoctorSelection()">
+                            <i class="bi bi-person-check"></i> 确认选择
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 健康小贴士 -->
+            <div class="card mt-3">
+                <div class="card-header">💡 健康小贴士</div>
+                <div class="card-body">
+                    <div class="mb-3">
+                        <h6><i class="bi bi-droplet" style="color: #3498db;"></i> 饮食建议</h6>
+                        <p class="text-muted small mb-0">控制碳水化合物摄入，增加膳食纤维，避免高糖食物。</p>
+                    </div>
+                    <div class="mb-3">
+                        <h6><i class="bi bi-activity" style="color: #27ae60;"></i> 运动建议</h6>
+                        <p class="text-muted small mb-0">每周至少150分钟中等强度运动，如快走、游泳。</p>
+                    </div>
+                    <div>
+                        <h6><i class="bi bi-eye" style="color: #9b59b6;"></i> 定期检查</h6>
+                        <p class="text-muted small mb-0">糖尿病患者应每年进行眼底检查，及早发现DR病变。</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 最近筛查记录 -->
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>📋 最近筛查记录</span>
+                    <a href="/patient/reports" class="btn btn-sm btn-outline-primary">查看全部</a>
+                </div>
+                <div class="card-body">
+                    {% if patients and patients|length > 0 %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>日期</th>
+                                    <th>风险评分</th>
+                                    <th>风险等级</th>
+                                    <th>DR分级</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for p in patients[:5] %}
+                                <tr>
+                                    <td>{{ p.created_at[:10] if p.created_at else '-' }}</td>
+                                    <td>
+                                        <strong>{{ "%.1f"|format(p.risk_score) if p.risk_score else '-' }}%</strong>
+                                    </td>
+                                    <td>
+                                        {% set level = p.risk_level or '' %}
+                                        <span class="risk-badge {% if '低' in level %}risk-low{% elif '中' in level %}risk-medium{% elif '高' in level and '极' not in level %}risk-high{% else %}risk-critical{% endif %}">
+                                            {{ level }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        {% if p.dr_label %}
+                                        {{ p.dr_label }}
+                                        {% else %}
+                                        <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <a href="/patient/report/{{ p.id }}" class="btn btn-sm btn-outline-primary">
+                                            <i class="bi bi-eye"></i> 查看
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5">
+                        <i class="bi bi-clipboard" style="font-size: 3rem; color: #bdc3c7;"></i>
+                        <p class="text-muted mt-3">您还没有筛查记录</p>
+                        <a href="/patient/screening" class="btn btn-primary mt-2">
+                            <i class="bi bi-plus-circle"></i> 开始第一次筛查
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 风险趋势图 -->
+            {% if patients and patients|length > 1 %}
+            <div class="card mt-3">
+                <div class="card-header">📈 风险趋势</div>
+                <div class="card-body">
+                    <canvas id="trendChart" style="max-height: 250px;"></canvas>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% if patients and patients|length > 1 %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const ctx = document.getElementById('trendChart').getContext('2d');
+const patients = {{ patients|tojson }};
+
+new Chart(ctx, {
+    type: 'line',
+    data: {
+        labels: patients.slice(0, 10).reverse().map(p => p.created_at ? p.created_at.substring(5, 10) : ''),
+        datasets: [{
+            label: '风险评分 (%)',
+            data: patients.slice(0, 10).reverse().map(p => p.risk_score || 0),
+            borderColor: '#3498db',
+            backgroundColor: 'rgba(52, 152, 219, 0.1)',
+            tension: 0.4,
+            fill: true
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: {
+                beginAtZero: true,
+                max: 100
+            }
+        }
+    }
+});
+</script>
+{% endif %}
+
+<script>
+// 展开医生选择面板
+function changeDoctor() {
+    const panel = document.getElementById('doctorSelectPanel');
+    panel.style.display = 'block';
+}
+
+// 提交医生选择
+async function submitDoctorSelection() {
+    const select = document.getElementById('doctorSelect');
+    const doctorId = select.value;
+    
+    if (!doctorId) {
+        alert('请先选择一个医生');
+        return;
+    }
+    
+    const doctorName = select.options[select.selectedIndex].text;
+    if (!confirm(`确定选择 ${doctorName} 作为您的主治医生吗？`)) return;
+    
+    try {
+        const res = await fetch('/api/patient/set-doctor', {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({doctor_id: parseInt(doctorId)})
+        });
+        const data = await res.json();
+        if (data.success) {
+            alert('主治医生设置成功！');
+            location.reload();
+        } else {
+            alert('设置失败：' + data.message);
+        }
+    } catch (err) {
+        alert('网络错误：' + err.message);
+    }
+}
+</script>
+
+{% endblock %}

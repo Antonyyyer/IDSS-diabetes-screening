@@ -1,0 +1,209 @@
+/* ========== IDSS 智能糖尿病筛查系统 - 全局样式 ========== */
+/* 作者: 肖峰 202301080219 */
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+    font-family: -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: #f0f2f5;
+    color: #333;
+    min-height: 100vh;
+}
+
+/* ========== 导航栏 ========== */
+.navbar {
+    background: linear-gradient(135deg, #1a5276, #2874a6);
+    color: #fff;
+    padding: 0 24px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: fixed; top: 0; left: 0; right: 0;
+    z-index: 1000;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+}
+.navbar .logo { font-size: 20px; font-weight: 700; letter-spacing: 1px; }
+.navbar .logo span { font-size: 13px; font-weight: 400; opacity: 0.8; margin-left: 10px; }
+.navbar .nav-links a { color: #d6eaf8; text-decoration: none; margin-left: 22px; font-size: 14px; transition: .2s; }
+.navbar .nav-links a:hover { color: #fff; }
+.navbar .user-info { font-size: 13px; opacity: 0.9; }
+
+/* ========== 主内容区 ========== */
+.main-container {
+    max-width: 1200px;
+    margin: 76px auto 30px;
+    padding: 0 20px;
+}
+
+/* ========== 卡片 ========== */
+.card {
+    background: #fff;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+    padding: 28px;
+    margin-bottom: 20px;
+}
+.card-title {
+    font-size: 18px; font-weight: 600; color: #1a5276;
+    padding-bottom: 14px; margin-bottom: 18px;
+    border-bottom: 2px solid #eaf2f8;
+}
+
+/* ========== 登录页 ========== */
+.login-wrapper {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #1a5276 0%, #2874a6 50%, #3498db 100%);
+}
+.login-box {
+    background: #fff; border-radius: 16px; width: 420px;
+    padding: 40px 36px; box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+}
+.login-box h1 { text-align: center; color: #1a5276; font-size: 26px; margin-bottom: 8px; }
+.login-box .sub { text-align: center; color: #7f8c8d; font-size: 13px; margin-bottom: 28px; }
+.login-box .form-group { margin-bottom: 18px; }
+.login-box label { display: block; font-size: 13px; color: #555; margin-bottom: 6px; font-weight: 500; }
+.login-box input {
+    width: 100%; padding: 11px 14px; border: 1.5px solid #dce4ec;
+    border-radius: 8px; font-size: 14px; transition: .3s; outline: none;
+}
+.login-box input:focus { border-color: #3498db; box-shadow: 0 0 0 3px rgba(52,152,219,.15); }
+
+.btn-primary {
+    width: 100%; padding: 12px; background: linear-gradient(135deg, #2874a6, #3498db);
+    color: #fff; border: none; border-radius: 8px; font-size: 16px; cursor: pointer;
+    font-weight: 600; letter-spacing: 2px; transition: .3s;
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 4px 15px rgba(52,152,219,.35); }
+.btn-primary:active { transform: translateY(0); }
+
+/* ========== 统计卡片（仪表盘）========= */
+.stats-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+.stat-card {
+    background: #fff; border-radius: 12px; padding: 22px; text-align: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,.05); transition: .3s;
+}
+.stat-card:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(0,0,0,.1); }
+.stat-card .num { font-size: 32px; font-weight: 700; line-height: 1.2; }
+.stat-card .label { font-size: 13px; color: #7f8c8d; margin-top: 4px; }
+.stat-blue .num { color: #2874a6; }   .stat-green .num { color: #27ae60; }
+.stat-orange .num { color: #e67e22; } .stat-red .num { color: #e74c3c; }
+
+/* ========== 表单样式 ========== */
+.form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.form-group { margin-bottom: 4px; }
+.form-group label { display: block; font-size: 13px; color: #555; margin-bottom: 5px; font-weight: 500; }
+.form-group label .required { color: #e74c3c; margin-left: 2px; }
+.form-group input, .form-group select {
+    width: 100%; padding: 9px 12px; border: 1.5px solid #dce4ec; border-radius: 8px;
+    font-size: 14px; outline: none; transition: .3s;
+}
+.form-group input:focus, .form-group select:focus { border-color: #3498db; box-shadow: 0 0 0 3px rgba(52,152,219,.1); }
+.form-group select { appearance: auto; }
+
+/* ========== 按钮 ==========
+.btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 10px 24px; border: none; border-radius: 8px; font-size: 14px;
+    cursor: pointer; font-weight: 500; transition: .3s;
+}
+.btn-blue { background: #2874a6; color: #fff; }
+.btn-blue:hover { background: #1a5276; }
+.btn-green { background: #27ae60; color: #fff; }
+.btn-green:hover { background: #219a52; }
+.btn-danger { background: #e74c3c; color: #fff; }
+.btn-danger:hover { background: #c0392b; }
+.btn-outline { background: transparent; border: 1.5px solid #bdc3c7; color: #555; }
+.btn-outline:hover { border-color: #2874a6; color: #2874a6; }
+.btn-lg { padding: 13px 40px; font-size: 16px; border-radius: 10px; }
+
+/* ========== 结果展示 ========== */
+.result-header { text-align: center; margin-bottom: 28px; }
+.risk-score-big {
+    font-size: 72px; font-weight: 800; line-height: 1;
+}
+.risk-low { color: #27ae60; }
+.risk-medium { color: #f39c12; }
+.risk-high { color: #e67e22; }
+.risk-critical { color: #e74c3c; }
+.risk-level-badge {
+    display: inline-block; padding: 6px 20px; border-radius: 20px; font-size: 16px;
+    font-weight: 600; margin-top: 8px;
+}
+.badge-low { background: #eafaf1; color: #27ae60; }
+.badge-medium { background: #fef9e7; color: #d68910; }
+.badge-high { background: #fdedec; color: #cb4335; }
+.badge-critical { background: #fadbd8; color: #c0392b; }
+
+.shap-container { text-align: center; margin: 24px 0; }
+.shap-container img { max-width: 100%; border-radius: 8px; box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+
+.recommendation-box {
+    background: linear-gradient(135deg, #eaf2f8, #fdfefe);
+    border-left: 4px solid #3498db; border-radius: 0 8px 8px 0;
+    padding: 18px 22px; margin: 20px 0; font-size: 14.5px; line-height: 1.8;
+    color: #2c3e50;
+}
+
+/* ========== 患者列表表格 ========== */
+.table-wrap { overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; }
+.data-table th {
+    background: #2874a6; color: #fff; padding: 11px 14px; text-align: left;
+    font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+.data-table td { padding: 10px 14px; border-bottom: 1px solid #ecf0f1; font-size: 13.5px; }
+.data-table tr:hover { background: #f8fbfc; }
+
+/* ========== 风险标签小标签 ========== */
+.tag {
+    display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px;
+    font-weight: 500;
+}
+.tag-low { background: #eafaf1; color: #1e8449; }
+.tag-medium { background: #fef9e7; color: #b7950b; }
+.tag-high { background: #fdedec; color: #c0392b; }
+.tag-critical { background: #fadbd8; color: #943126; }
+
+/* ========== 加载动画 ========== */
+.loading-overlay {
+    position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(255,255,255,.85); display: flex; align-items: center;
+    justify-content: center; z-index: 9999;
+}
+.spinner {
+    width: 48px; height: 48px; border: 4px solid #d6eaf8;
+    border-top-color: #2874a6; border-radius: 50%;
+    animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ========== 响应式 ========== */
+@media (max-width: 768px) {
+    .stats-row { grid-template-columns: repeat(2, 1fr); }
+    .form-grid { grid-template-columns: 1fr; }
+    .login-box { width: 92%; margin: 20px; }
+}
+
+/* ========== Toast提示 ========== */
+.toast {
+    position: fixed; top: 70px; right: 20px; padding: 12px 22px; border-radius: 8px;
+    color: #fff; font-size: 14px; z-index: 9999; animation: slideIn .3s ease;
+    box-shadow: 0 4px 15px rgba(0,0,0,.15);
+}
+.toast-success { background: #27ae60; }
+.toast-error { background: #e74c3c; }
+@keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+/* ========== 算法流程图 ========== */
+.flow-step {
+    display: flex; align-items: center; gap: 12px; padding: 14px;
+    background: #f8fbfc; border-radius: 10px; margin-bottom: 10px;
+    border-left: 4px solid #3498db;
+}
+.flow-step .step-num {
+    width: 32px; height: 32px; border-radius: 50%; background: #2874a6;
+    color: #fff; display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 14px; flex-shrink: 0;
+}
+.flow-step .step-text { font-size: 14px; color: #2c3e50; }

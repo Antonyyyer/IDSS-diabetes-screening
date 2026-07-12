@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+
+{% block title %}患者咨询 - IDSS 医生工作站{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <a href="/doctor/dashboard" class="btn btn-outline-secondary btn-sm mb-3">
+        <i class="bi bi-arrow-left"></i> 返回工作台
+    </a>
+
+    <h2 class="fw-bold mb-3">💬 患者咨询管理</h2>
+
+    <!-- 统计卡片 -->
+    <div class="row mb-3">
+        <div class="col-md-3">
+            <div class="stat-card">
+                <p>全部咨询</p>
+                <h3>{{ consult_stats.total if consult_stats else 0 }}</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card warning">
+                <p>待回复</p>
+                <h3>{{ consult_stats.pending if consult_stats else 0 }}</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card success">
+                <p>已回复</p>
+                <h3>{{ consult_stats.replied if consult_stats else 0 }}</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card" style="background: linear-gradient(135deg, #8e44ad, #6c3483);">
+                <p>我的患者咨询</p>
+                <h3>{{ my_consults|length if my_consults else 0 }}</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- 我的患者咨询（优先处理） -->
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-star-fill text-warning"></i> 我的患者的咨询</span>
+                    <span class="badge bg-warning rounded-pill">{{ my_consults|length if my_consults else 0 }} 条</span>
+                </div>
+                <div class="card-body p-0" style="max-height: 600px; overflow-y: auto;">
+                    {% if my_consults %}
+                    {% for c in my_consults %}
+                    <div class="p-3 border-bottom {% if c.status == 'pending' %}bg-warning bg-opacity-10{% endif %}">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <strong>{{ c.title }}</strong>
+                                <span class="badge ms-2 {% if c.status == 'pending' %}bg-danger{% elif c.status == 'replied' %}bg-success{% else %}bg-secondary{% endif %}">
+                                    {{ '待回复' if c.status == 'pending' else '已回复' }}
+                                </span>
+                            </div>
+                            <small class="text-muted">{{ c.created_at[:16] if c.created_at else '' }}</small>
+                        </div>
+                        <div class="small mb-2">
+                            <i class="bi bi-person"></i> 患者：<strong>{{ c.patient_name or '未知' }}</strong>
+                        </div>
+                        <div class="small bg-light rounded p-2 mb-2">{{ c.message }}</div>
+                        {% if c.reply %}
+                        <div class="small bg-success bg-opacity-10 rounded p-2 border-start border-4 border-success mb-2">
+                            <div class="text-success fw-bold mb-1">✅ 我的回复：</div>
+                            {{ c.reply }}
+                            <div class="text-muted mt-1" style="font-size:11px">{{ c.replied_at[:16] if c.replied_at else '' }}</div>
+                        </div>
+                        {% else %}
+                        <div class="mt-2">
+                            <button class="btn btn-sm btn-primary" onclick="showReplyForm('{{ c.id }}', '{{ c.title }}', '{{ c.patient_name }}')">
+                                <i class="bi bi-reply"></i> 立即回复
+                            </button>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <div class="text-center py-4 text-muted">
+                        <i class="bi bi-chat-dots" style="font-size:3rem;"></i>
+                        <p class="mt-2">暂无我的患者咨询</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 其他患者咨询 -->
+        <div class="col-lg-5">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-chat-text"></i> 其他患者咨询</span>
+                    <span class="badge bg-secondary rounded-pill">{{ other_consults|length if other_consults else 0 }} 条</span>
+                </div>
+                <div class="card-body p-0" style="max-height: 600px; overflow-y: auto;">
+                    {% if other_consults %}
+                    {% for c in other_consults %}
+                    <div class="p-3 border-bottom">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <strong>{{ c.title }}</strong>
+                            <small class="text-muted">{{ c.created_at[:10] if c.created_at else '' }}</small>
+                        </div>
+                        <div class="small mb-2">
+                            <i class="bi bi-person"></i> 患者：<strong>{{ c.patient_name or '未知' }}</strong>
+                            <span class="badge ms-1 {% if c.status == 'pending' %}bg-danger{% else %}bg-success{% endif %}">
+                                {{ '待回复' if c.status == 'pending' else '已回复' }}
+                            </span>
+                        </div>
+                        <div class="small bg-light rounded p-2 mb-2">{{ c.message[:120] }}{% if c.message|length > 120 %}...{% endif %}</div>
+                        {% if c.reply %}
+                        <div class="small bg-success bg-opacity-10 rounded p-2 border-start border-4 border-success">
+                            <div class="text-success fw-bold mb-1">✅ 已有回复</div>
+                            {{ c.reply[:120] }}{% if c.reply|length > 120 %}...{% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <div class="text-center py-4 text-muted">
+                        <i class="bi bi-inbox" style="font-size:3rem;"></i>
+                        <p class="mt-2">暂无其他患者咨询</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 回复弹窗 -->
+<div class="modal fade" id="replyModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title"><i class="bi bi-reply-fill"></i> 回复咨询</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-2">
+                    <strong>患者：</strong><span id="replyPatientName"></span>
+                </div>
+                <div class="mb-3">
+                    <strong>标题：</strong><span id="replyTitle"></span>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label">回复内容 <span class="text-danger">*</span></label>
+                    <textarea class="form-control" id="replyContent" rows="6" required
+                              placeholder="请输入专业的医学建议..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" id="btnSubmitReply">
+                    <i class="bi bi-send"></i> 发送回复
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentConsultId = null;
+
+function showReplyForm(consultId, title, patientName) {
+    currentConsultId = consultId;
+    document.getElementById('replyTitle').textContent = title;
+    document.getElementById('replyPatientName').textContent = patientName;
+    document.getElementById('replyContent').value = '';
+    new bootstrap.Modal(document.getElementById('replyModal')).show();
+}
+
+document.getElementById('btnSubmitReply').addEventListener('click', async () => {
+    const reply = document.getElementById('replyContent').value.trim();
+    if (!reply) {
+        alert('请输入回复内容');
+        return;
+    }
+    
+    const btn = document.getElementById('btnSubmitReply');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 发送中...';
+    
+    try {
+        const res = await fetch('/api/consultation/' + currentConsultId + '/reply', {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({reply: reply})
+        });
+        const result = await res.json();
+        if (result.success) {
+            bootstrap.Modal.getInstance(document.getElementById('replyModal')).hide();
+            alert('回复成功！');
+            location.reload();
+        } else {
+            alert('回复失败：' + result.message);
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-send"></i> 发送回复';
+        }
+    } catch(err) {
+        alert('网络错误：' + err.message);
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-send"></i> 发送回复';
+    }
+});
+</script>
+{% endblock %}

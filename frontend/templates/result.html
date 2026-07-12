@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>筛查结果 - IDSS 智能糖尿病筛查系统</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .engine-tag {
+            display:inline-block;padding:3px 10px;border-radius:12px;font-size:11px;font-weight:600;
+            letter-spacing:0.5px;
+        }
+        .tag-xgb { background:#eaf2f8;color:#1a5276;border:1px solid #aed6f1; }
+        .tag-dr  { background:#f5eef8;color:#6c3483;border:1px solid #d7bde2; }
+        .dr-grade-card {
+            border-radius:14px;padding:20px 24px;text-align:center;margin:16px 0;
+            background:linear-gradient(135deg,#f8fbfc,#eef4f8);border-left:5px solid #ccc;
+        }
+        .dr-grade-num { font-size:48px;font-weight:900;line-height:1 }
+        .prob-bar { height:22px;border-radius:11px;background:#ecf0f1;overflow:hidden;margin-top:8px }
+        .prob-fill { height:100%;border-radius:11px;display:flex;align-items:center;justify-content:center;
+                    color:#fff;font-size:11px;font-weight:700;transition:width 0.6s ease;min-width:32px }
+        .dual-panel { display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:20px 0 }
+        @media(max-width:720px){ .dual-panel{grid-template-columns:1fr} }
+        .grade0 { border-color:#27ae60!important } .grade0 .dr-grade-num { color:#27ae60 }
+        .grade1 { border-color:#f39c12!important } .grade1 .dr-grade-num { color:#f39c12 }
+        .grade2 { border-color:#e67e22!important } .grade2 .dr-grade-num { color:#e67e22 }
+        .grade3 { border-color:#e74c3c!important } .grade3 .dr-grade-num { color:#e74c3c }
+        .grade4 { border-color:#8e44ad!important } .grade4 .dr-grade-num { color:#8e44ad }
+        .shap-row { display:flex;align-items:center;gap:10px;margin-bottom:7px }
+        .shap-label { width:100px;font-size:12px;text-align:right;flex-shrink:0;color:#34495e }
+        .shap-bar-wrap { flex:1;height:20px;background:#ecf0f1;border-radius:10px;overflow:hidden }
+        .shap-bar-fill { height:100%;border-radius:10px;display:flex;align-items:center;
+                        justify-content:flex-end;padding-right:6px;font-size:11px;color:#fff;font-weight:700 }
+        .shap-contrib { width:50px;font-size:12px;text-align:left;flex-shrink:0 }
+    </style>
+</head>
+<body>
+
+<nav class="navbar">
+    <div class="logo">🩺 IDSS <span>智能糖尿病筛查系统</span></div>
+    <div style="display:flex;align-items:center;gap:16px">
+        <div class="nav-links">
+            {% if role == 'admin' %}
+                <a href="/admin/dashboard">← 返回控制台</a>
+                <a href="/users">用户管理</a>
+            {% else %}
+                <a href="/doctor/dashboard">← 返回工作台</a>
+                <a href="/doctor/patients">患者管理</a>
+                <a href="/screening">新建筛查</a>
+            {% endif %}
+            <a href="/profile">个人设置</a>
+        </div>
+        <div class="user-info">
+            <span style="font-size:12px;background:{% if role=='admin' %}#1a5276{% elif role=='doctor' %}#2e86c1{% else %}#27ae60{% endif %};
+                  color:#fff;padding:2px 8px;border-radius:10px;margin-right:6px">
+                {{ '管理员' if role=='admin' else ('医生' if role=='doctor' else '患者') }}
+            </span>
+            {{ user_name }} |
+            <a href="#" onclick="doLogout()" style="color:#f39c12;margin-left:8px;text-decoration:none">退出</a>
+        </div>
+    </div>
+</nav>
+
+<div class="main-container" style="max-width:980px">
+
+    <!-- ========== 综合结论区 ========== -->
+    <div class="card">
+        <div class="card-title">
+            📋 双引擎分析综合结论 — {{ patient.name }}
+            <span style="font-size:13px;color:#7f8c8d;font-weight:400">(ID: {{ patient.id }})</span>
+        </div>
+
+        {# 风险评分 #}
+        {% set rs = patient.risk_score | float %}
+        <div class="result-header">
+            <p style="font-size:13px;color:#7f8c8d;margin-bottom:4px;">
+                综合评估：引擎A(XGBoost临床预测) + 引擎B(EfficientNet-B4眼底DR分级)
+            </p>
+
+            {% if rs >= 75 %}
+                <div class="risk-score-big risk-critical">{{ '%.1f'|format(rs) }}<small style="font-size:20px">%</small></div>
+                <span class="risk-level-badge badge-critical">{{ patient.risk_level or '极高危' }}</span>
+            {% elif rs >= 55 %}
+                <div class="risk-score-big risk-high">{{ '%.1f'|format(rs) }}<small style="font-size:20px">%</small></div>
+                <span class="risk-level-badge badge-high">{{ patient.risk_level or '高风险' }}</span>
+            {% elif rs >= 40 %}
+                <div class="risk-score-big risk-medium">{{ '%.1f'|format(rs) }}<small style="font-size:20px">%</small></div>
+                <span class="risk-level-badge badge-medium">{{ patient.risk_level or '中风险' }}</span>
+            {% else %}
+                <div class="risk-score-big risk-low">{{ '%.1f'|format(rs) }}<small style="font-size:20px">%</small></div>
+                <span class="risk-level-badge badge-low">{{ patient.risk_level or '低风险' }}</span>
+            {% endif %}
+
+            <p style="color:#95a5a6;font-size:13px;margin-top:10px">
+                筛查时间：{{ patient.created_at or '-' }}
+            </p>
+        </div>
+
+        {# DR分级结果 #}
+        {% set dr_grade = patient.dr_grade %}
+        {% if dr_grade is not none %}
+            {% set dr_int = dr_grade | int %}
+
+            <div style="margin:22px 0">
+                <p style="font-weight:700;font-size:15px;color:#6c3483;text-align:center;margin-bottom:6px">
+                    👁️ 引擎B — 眼底视网膜病变(DR)分级结果（主要诊断依据）
+                    <span class="engine-tag tag-dr">EfficientNet-B4 + Grad-CAM</span>
+                </p>
+
+                <div class="dr-grade-card grade{{ dr_int }}">
+                    <span style="font-size:14px;color:#7f8c8d">DR 分级</span>
+                    <div class="dr-grade-num">Grade {{ dr_int }}</div>
+                    <div style="font-size:19px;font-weight:700;margin:6px 0;color:
+                        {{ '#27ae60' if dr_int==0 else ('#f39c12' if dr_int==1 else ('#e67e22' if dr_int==2 else ('#e74c3c' if dr_int==3 else '#8e44ad'))) }}">
+                        {{ patient.dr_label or '-' }}
+                    </div>
+                    <p style="font-size:14px;color:#555;margin:6px 0 0">
+                        {{ patient.dr_description or '' }}
+                    </p>
+
+                    {# DR置信度 / 双眼信息 #}
+                    {% set dr_data = patient.dr_json %}
+                    {% if dr_data and dr_data is mapping %}
+                        {% set combined = dr_data.combined if dr_data.combined is defined else dr_data.get('combined') %}
+                        {% if combined %}
+                            {% set left_conf  = combined.left.confidence  if combined.left  is defined else 0 %}
+                            {% set right_conf = combined.right.confidence if combined.right is defined else 0 %}
+                            <p style="margin:14px 0 6px;font-size:13px;color:#7f8c8d">
+                                主导眼：<strong>{{ combined.dominant_eye or '-' }}</strong>
+                                &nbsp;|&nbsp;
+                                置信度：<strong>
+                                    {{ (left_conf  * 100)|round(1) }}% /
+                                    {{ (right_conf * 100)|round(1) }}%
+                                </strong>
+                                {% if combined.requires_review %}
+                                    &nbsp;<span style="color:#e74c3c;font-weight:700">⚠ 建议人工复核</span>
+                                {% endif %}
+                            </p>
+                        {% endif %}
+
+                        {# DR概率分布条形图 #}
+                        {% set left_eye = dr_data.left if dr_data.left is defined else dr_data.get('left') %}
+                        {% if left_eye %}
+                            {% set grade_probs = left_eye.grade_probs if left_eye.grade_probs is defined else {} %}
+                            {% if grade_probs and grade_probs is mapping %}
+                                <div style="margin-top:14px;text-align:left">
+                                    <p style="font-size:12.5px;color:#666;margin-bottom:8px;font-weight:600">DR概率分布（左眼）</p>
+                                    {% for g_key, g_val in grade_probs.items() %}
+                                    <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px">
+                                        <span style="width:65px;font-size:12px;text-align:right">{{ g_key }}</span>
+                                        <div class="prob-bar" style="flex:1">
+                                            <div class="prob-fill" style="width:{{ [((g_val*100)|round(0)|int), 4]|max }}%;background:
+                                                {{ '#27ae60' if 'DR0' in g_key else ('#f39c12' if 'DR1' in g_key else ('#e67e22' if 'DR2' in g_key else ('#e74c3c' if 'DR3' in g_key else '#8e44ad'))) }}">
+                                                {{ (g_val*100)|round(1) }}%
+                                            </div>
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        {% endif %}
+                    {% endif %}
+                </div>
+
+                {# Grad-CAM热力图 #}
+                {% if patient.dr_gradcam %}
+                <div style="margin:20px 0;text-align:center">
+                    <p style="font-weight:600;color:#6c3483;font-size:15px;margin-bottom:12px">
+                        🎨 Grad-CAM 可视化热力图（AI关注区域）
+                    </p>
+                    <img src="data:image/png;base64,{{ patient.dr_gradcam }}"
+                         alt="Grad-CAM热力图"
+                         style="max-width:100%;border-radius:10px;box-shadow:0 2px 12px rgba(142,68,173,0.15)">
+                    <p style="color:#7f8c8d;font-size:12.5px;margin-top:10px;line-height:1.6">
+                        上图为Grad-CAM热力图叠加效果。红色/黄色区域表示AI模型关注的病灶可疑区域，
+                        颜色越深代表该区域对DR分级的贡献越大。
+                    </p>
+                </div>
+                {% endif %}
+            </div>
+
+        {% else %}
+            <!-- 未上传眼底图提示 -->
+            <div style="background:#fef9e7;border:1px dashed #f7dc6f;border-radius:10px;padding:18px;margin:20px 0;text-align:center">
+                <p style="color:#b7950b;font-size:14px;margin:0">
+                    🔸 本次筛查<strong>未上传眼底图像</strong>，仅基于临床指标进行XGBoost风险评估。<br>
+                    <span style="font-size:13px">建议下次筛查时补充眼底图像，以获得更完整的双引擎诊断结论。</span>
+                </p>
+            </div>
+        {% endif %}
+
+        {# ===== SHAP分析（后端已预处理为列表 shap_list）===== #}
+        {% if patient.shap_image %}
+        <div class="shap-container">
+            <p style="font-weight:600;color:#1a5276;font-size:15px;margin-bottom:12px">
+                🔬 引擎A — SHAP 风险因子贡献分析
+                <span class="engine-tag tag-xgb">XGBoost + TreeExplainer</span>
+            </p>
+            <img src="data:image/png;base64,{{ patient.shap_image }}" alt="SHAP分析图">
+            <p style="color:#7f8c8d;font-size:12.5px;margin-top:10px;line-height:1.6">
+                上图由SHAP可解释框架生成，展示了各临床指标对糖尿病风险的贡献程度。<br>
+                红色条形 = 推高风险的因素 &nbsp;|&nbsp; 绿色条形 = 降低风险的因素
+            </p>
+        </div>
+        {% endif %}
+
+        {# SHAP数值排名（使用后端预处理的 shap_list）#}
+        {% if shap_list %}
+        <div style="margin:20px 0">
+            <p style="font-weight:600;color:#1a5276;font-size:15px;margin-bottom:14px">
+                📋 Top 8 风险因子排名
+            </p>
+            {% for item in shap_list %}
+            {% set contrib = item.get('contribution', 0) | float %}
+            {% set pct = contrib | abs %}
+            <div class="shap-row">
+                <span style="width:20px;color:#95a5a6;font-size:12px;text-align:right">{{ loop.index }}</span>
+                <span class="shap-label">{{ item.get('feature_cn', item.get('feature', '-')) }}</span>
+                <div class="shap-bar-wrap">
+                    <div class="shap-bar-fill"
+                         style="width:{{ [pct, 4]|max }}%;
+                                background:{{ '#c0392b' if contrib > 0 else '#27ae60' }}">
+                        {{ '%.1f'|format(pct) }}%
+                    </div>
+                </div>
+                <span class="shap-contrib"
+                      style="color:{{ '#c0392b' if contrib > 0 else '#27ae60' }};font-weight:600">
+                    {{ '↑ 推高' if contrib > 0 else '↓ 降低' }}
+                </span>
+                <span style="font-size:12px;color:#7f8c8d;width:50px">
+                    {{ item.get('value', '-') }}
+                </span>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {# 综合建议 #}
+        <div class="recommendation-box">
+            <p style="font-weight:700;font-size:15px;color:#1a5276;margin-bottom:6px">💡 综合诊断意见与处置建议</p>
+
+            {% set dr_int_safe = patient.dr_grade | int if patient.dr_grade is not none else -1 %}
+
+            {% if dr_int_safe >= 3 %}
+                <p><strong style="color:#e74c3c">【⚡ 紧急】</strong>
+                    眼底DR分级为<strong>{{ '重度NPDR' if dr_int_safe==3 else '增殖期PDR' }}</strong>，
+                    结合XGBoost风险评估为<strong>{{ patient.risk_level }}</strong>({{ rs }}%)。<br>
+                    <strong>处置：</strong>立即转诊眼科专科进行进一步检查和治疗。若已确诊PDR，
+                    需考虑激光光凝或抗VEGF治疗。内分泌科同步管理血糖。
+                </p>
+            {% elif dr_int_safe == 2 %}
+                <p><strong style="color:#e67e22">【重点关注】</strong>
+                    眼底显示中度NPDR改变，XGBoost风险评分{{ rs }}%。<br>
+                    <strong>处置：</strong>3个月内复查眼底照相+眼科随访。加强血糖、血压、血脂管理，
+                    目标HbA1c&lt;7%，定期监测肾功能和尿微量白蛋白。
+                </p>
+            {% elif dr_int_safe == 1 %}
+                <p><strong style="color:#f39c12">【轻度异常】</strong>
+                    眼底可见轻微NPDR改变（微动脉瘤），XGBoost风险评分{{ rs }}%。<br>
+                    <strong>处置：</strong>6个月~1年复查眼底。强化生活方式干预：控糖、减重、戒烟限酒，
+                    将HbA1c控制在目标范围内。
+                </p>
+            {% elif dr_int_safe == 0 %}
+                <p><strong style="color:#27ae60">【眼底正常】</strong>
+                    眼底图像未见明显DR病理改变。XGBoost风险评分为{{ rs }}%。<br>
+                    {% if rs >= 55 %}
+                        但临床指标提示存在较高糖尿病风险，建议完善OGTT检查并定期监测血糖。
+                    {% else %}
+                        当前状态良好，保持健康生活方式，年度常规体检即可。
+                    {% endif %}
+                </p>
+            {% else %}
+                {% if rs >= 75 %}
+                    <p><strong>【高危预警】</strong>XGBoost评估为极高危人群，建议立即就医进行全面糖代谢检查。</p>
+                {% elif rs >= 55 %}
+                    <p><strong>【高风险提示】</strong>建议尽快到医院就诊，完善相关检查，必要时药物干预。</p>
+                {% elif rs >= 40 %}
+                    <p><strong>【中等关注】</strong>建议3-6个月后复查。注意饮食控制，每周≥150分钟有氧运动。</p>
+                {% else %}
+                    <p><strong>【状态良好】</strong>当前低风险人群。均衡饮食、适量运动、每年一次糖尿病筛查。</p>
+                {% endif %}
+            {% endif %}
+        </div>
+
+        <!-- 操作按钮 -->
+        <div style="text-align:center;margin-top:24px;display:flex;justify-content:center;gap:14px;flex-wrap:wrap">
+            <a href="/api/report/{{ patient.id }}" class="btn btn-green btn-lg" style="text-decoration:none">
+                📥 下载PDF诊断报告
+            </a>
+            <a href="/doctor/patient/{{ patient.id }}" class="btn btn-lg" style="text-decoration:none;background:#e67e22;color:#fff;
+                     padding:13px 28px;border-radius:8px;font-weight:600;">
+                📝 查看详情并开具医嘱
+            </a>
+            <a href="/screening" class="btn btn-blue btn-lg" style="text-decoration:none">
+                ➕ 继续新建筛查
+            </a>
+            <a href="/" class="btn btn-outline" style="text-decoration:none;padding:13px 28px">
+                返回仪表盘
+            </a>
+            {% if is_admin %}
+            <button onclick="deletePatient('{{ patient.id }}')"
+                    class="btn" style="padding:13px 22px;background:#e74c3c;color:#fff;border:none;
+                    border-radius:8px;cursor:pointer;font-size:14px">
+                🗑 删除此记录
+            </button>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- 患者原始数据 -->
+    <div class="card">
+        <div class="card-title">📝 患者原始检测数据</div>
+        {% set feat = patient.features %}
+        <table class="data-table" style="font-size:13px">
+            <thead><tr><th colspan="4" style="text-align:left;background:#2874a6;color:#fff">基本信息</th></tr></thead>
+            <tbody>
+                <tr>
+                    <td width="100"><strong>姓名</strong></td><td>{{ patient.name }}</td>
+                    <td width="100"><strong>性别/年龄</strong></td><td>{{ patient.gender }} / {{ patient.age }}岁</td>
+                </tr>
+                <tr>
+                    <td><strong>联系电话</strong></td><td>{{ patient.phone or '-' }}</td>
+                    <td><strong>编号</strong></td><td>{{ patient.id }}</td>
+                </tr>
+            </tbody>
+            {% if feat and feat is mapping %}
+            <thead><tr><th colspan="4" style="text-align:left;background:#2874a6;color:#fff;border-top:2px solid #fff">临床指标</th></tr></thead>
+            <tbody>
+                <tr>
+                    <td><strong>空腹血糖</strong></td><td>{{ feat.fpg if feat.fpg is defined else feat.get('fpg','') }} mmol/L</td>
+                    <td><strong>HbA1c</strong></td><td>{{ feat.hba1c if feat.hba1c is defined else feat.get('hba1c','') }}%</td>
+                </tr>
+                <tr>
+                    <td><strong>BMI</strong></td><td>{{ feat.get('bmi','') or '-' }} kg/m²</td>
+                    <td><strong>腰围</strong></td><td>{{ feat.get('waist','') or '-' }} cm</td>
+                </tr>
+                <tr>
+                    <td><strong>收缩压</strong></td><td>{{ feat.get('sbp','') or '-' }} mmHg</td>
+                    <td><strong>舒张压</strong></td><td>{{ feat.get('dbp','') or '-' }} mmHg</td>
+                </tr>
+                <tr>
+                    <td><strong>总胆固醇</strong></td><td>{{ feat.get('tc','') or '-' }} mmol/L</td>
+                    <td><strong>甘油三酯</strong></td><td>{{ feat.get('tg','') or '-' }} mmol/L</td>
+                </tr>
+                <tr>
+                    <td><strong>HDL-C</strong></td><td>{{ feat.get('hdl','') or '-' }} mmol/L</td>
+                    <td><strong>LDL-C</strong></td><td>{{ feat.get('ldl','') or '-' }} mmol/L</td>
+                </tr>
+                <tr>
+                    <td><strong>家族史</strong></td>
+                    <td>{{ '是' if feat.get('family_history')==1 else '否' }}</td>
+                    <td><strong>吸烟/饮酒</strong></td>
+                    <td>{{ '是' if feat.get('smoking')==1 else '否' }} / {{ '是' if feat.get('drinking')==1 else '否' }}</td>
+                </tr>
+            </tbody>
+            {% endif %}
+            {% if patient.dr_grade is not none %}
+            <thead><tr><th colspan="4" style="text-align:left;background:#6c3483;color:#fff;border-top:2px solid #fff">眼底DR分析</th></tr></thead>
+            <tbody>
+                <tr>
+                    <td><strong>DR等级</strong></td>
+                    <td><strong>Grade {{ patient.dr_grade }} - {{ patient.dr_label or '-' }}</strong></td>
+                    <td><strong>置信度</strong></td>
+                    <td id="td-confidence">-</td>
+                </tr>
+                <tr><td colspan="4"><strong>描述：</strong>{{ patient.dr_description or '-' }}</td></tr>
+            </tbody>
+            {% endif %}
+        </table>
+    </div>
+
+    <!-- 算法说明 -->
+    <div class="card" style="background:#fdfefe">
+        <div class="card-title">⚙️ 本系统使用的算法说明</div>
+        <div style="line-height:2;color:#34495e;font-size:13.5px">
+            <div class="dual-panel">
+                <div>
+                    <p><strong style="color:#1a5276">引擎A — 临床风险预测（辅助判断）</strong></p>
+                    <p>&nbsp;&nbsp;模型：XGBoost 梯度提升决策树集成模型</p>
+                    <p>&nbsp;&nbsp;配置：n_estimators=200, max_depth=6, lr=0.08</p>
+                    <p>&nbsp;&nbsp;可解释性：SHAP (TreeExplainer)</p>
+                    <p>&nbsp;&nbsp;输入维度：16维临床特征</p>
+                </div>
+                <div>
+                    <p><strong style="color:#6c3483">引擎B — 眼底DR分级（主要依据）</strong></p>
+                    <p>&nbsp;&nbsp;模型：EfficientNet-B4 卷积神经网络</p>
+                    <p>&nbsp;&nbsp;输出：5级DR分类 (Grade 0~4)</p>
+                    <p>&nbsp;&nbsp;可视化：Grad-CAM 类激活映射热力图</p>
+                    <p>&nbsp;&nbsp;标准：遵循国际糖尿病视网膜病变分级标准</p>
+                </div>
+            </div>
+            <p style="color:#e67e22;font-size:13px;margin-top:12px">
+                ⚠️ 免责声明：本系统仅供教学演示和科研参考使用，不作为临床最终诊断依据。最终诊断请以执业医师判断为准。
+            </p>
+        </div>
+    </div>
+
+</div>
+
+<script src="/static/js/app.js"></script>
+<script>
+// 填充DR置信度
+(function() {
+    try {
+        var el = document.getElementById('td-confidence');
+        if (!el) return;
+        var rawJson = {{ patient.dr_json | tojson | safe }};
+        if (rawJson && rawJson.combined) {
+            var c = rawJson.combined;
+            var conf = (c.left && c.left.confidence != null) ? c.left.confidence
+                     : (c.right && c.right.confidence != null) ? c.right.confidence : null;
+            if (conf !== null) el.textContent = (conf * 100).toFixed(1) + '%';
+        }
+    } catch(e) { console.warn('DR置信度读取失败:', e); }
+})();
+
+// 管理员删除患者记录
+function deletePatient(pid) {
+    if (!confirm('确定要删除该患者记录吗？此操作不可恢复。')) return;
+    fetch('/api/patient/' + pid, {method: 'DELETE'})
+        .then(r => r.json())
+        .then(d => {
+            if (d.success) { alert('记录已删除'); window.location.href = '/'; }
+            else alert('删除失败: ' + d.message);
+        }).catch(e => alert('请求失败: ' + e.message));
+}
+</script>
+</body>
+</html>

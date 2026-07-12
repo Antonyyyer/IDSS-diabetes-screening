@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IDSS 仪表盘 - 智能糖尿病筛查系统</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<!-- 导航栏 -->
+<nav class="navbar">
+    <div class="logo">🩺 IDSS <span>智能糖尿病筛查系统</span></div>
+    <div style="display:flex;align-items:center;gap:16px">
+        <div class="nav-links">
+            <a href="/">仪表盘</a>
+            <a href="/screening">新建筛查</a>
+            {% if is_admin %}<a href="/users">用户管理</a>{% endif %}
+            <a href="/profile">我的账号</a>
+        </div>
+        <div class="user-info">
+            <span style="font-size:12px;background:{% if role=='admin' %}#1a5276{% else %}#2e86c1{% endif %};
+                  color:#fff;padding:2px 8px;border-radius:10px;margin-right:6px">
+                {{ '管理员' if role=='admin' else '医师' }}
+            </span>
+            {{ user_name }} |
+            <a href="#" onclick="doLogout()" style="color:#f39c12;margin-left:8px;text-decoration:none">退出</a>
+        </div>
+    </div>
+</nav>
+
+<div class="main-container">
+
+    <!-- 统计卡片 -->
+    <div class="stats-row">
+        <div class="stat-card stat-blue">
+            <div class="num" id="stat-total">0</div>
+            <div class="label">总筛查人数</div>
+        </div>
+        <div class="stat-card stat-green">
+            <div class="num" id="stat-low">0</div>
+            <div class="label">低风险 (<40%)</div>
+        </div>
+        <div class="stat-card stat-orange">
+            <div class="num" id="stat-medium">0</div>
+            <div class="label">中风险 (40%~70%)</div>
+        </div>
+        <div class="stat-card stat-red">
+            <div class="num" id="stat-high">0</div>
+            <div class="label">高危/极高危 (≥70%)</div>
+        </div>
+    </div>
+
+    <!-- 系统简介 -->
+    <div class="card">
+        <div class="card-title">📋 系统概述</div>
+        <p style="font-size:14px;line-height:1.9;color:#2c3e50;text-indent:2em;">
+            IDSS（Intelligent Diabetes Screening System）智能糖尿病筛查系统，是一个面向基层医疗机构的
+            双模态融合AI辅助诊断平台。系统通过采集患者临床指标（空腹血糖、糖化血红蛋白、BMI、
+            血脂、血压等）和眼底影像数据，利用XGBoost集成学习模型进行糖尿病发病风险预测，
+            并结合SHAP可解释性框架输出特征归因分析。本系统由湖南中医药大学医学信息工程专业开发，
+            旨在为基层医疗机构提供低成本、高可解释性的AI辅助糖尿病早筛工具。
+        </p>
+        
+        <!-- 运行流程 -->
+        <div style="margin-top:20px;padding:16px;background:#f8fbfc;border-radius:10px;">
+            <p style="font-weight:600;color:#1a5276;font-size:14px;margin-bottom:12px;">⚙️ 筛查流程（9步）</p>
+            <div class="flow-step"><div class="step-num">1</div><div class="step-text">医师登录系统并验证身份（JWT认证）</div></div>
+            <div class="flow-step"><div class="step-num">2</div><div class="step-text">录入患者基本信息（姓名/性别/年龄/联系方式）</div></div>
+            <div class="flow-step"><div class="step-num">3</div><div class="step-text">填写16项临床检测指标（血糖/HbA1c/BMI/血脂/血压等）</div></div>
+            <div class="flow-step"><div class="step-num">4</div><div class="step-text">系统自动进行数据标准化预处理（Z-Score）</div></div>
+            <div class="flow-step"><div class="step-num">5</div><div class="step-text"><b>XGBoost/LightGBM/逻辑回归三模型集成预测</b>，输出风险概率</div></div>
+            <div class="flow-step"><div class="step-num">6</div><div class="step-text"><b>SHAP可解释分析</b>：计算每个指标对风险的贡献度排序</div></div>
+            <div class="flow-step"><div class="step-num">7</div><div class="step-text">自动判定风险等级（低/中/高/极高危），生成健康建议</div></div>
+            <div class="flow-step"><div class="step-num">8</div><div class="step-text">生成PDF诊断报告，患者档案存入SQLite数据库</div></div>
+            <div class="flow-step"><div class="step-num">9</div><div class="step-text"><b>高危自动告警</b>（风险≥70%时推送提醒）</div></div>
+        </div>
+    </div>
+
+    <!-- 快捷操作 -->
+    <div style="display:flex;gap:14px;margin-bottom:20px">
+        <a href="/screening" class="btn btn-blue btn-lg" style="flex:1;justify-content:center;text-decoration:none">
+            ➕ 新建筛查
+        </a>
+        <button onclick="window.location.reload()" class="btn btn-outline" style="padding:13px 28px">
+            🔄 刷新统计
+        </button>
+    </div>
+
+    <!-- 最近筛查记录 -->
+    <div class="card">
+        <div class="card-title">📋 最近筛查记录</div>
+        {% if patients %}
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>编号</th><th>姓名</th><th>性别</th><th>年龄</th>
+                        <th>风险评分</th><th>等级</th><th>筛查时间</th><th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for p in patients[:15] %}
+                    <tr>
+                        <td>{{ p.id }}</td>
+                        <td>{{ p.name }}</td>
+                        <td>{{ p.gender }}</td>
+                        <td>{{ p.age }}</td>
+                        <td><strong style="color:{% if p.risk_score >= 70 %}#c0392b{% elif p.risk_score >= 40 %}#d68910{% else %}#27ae60{% endif %}">
+                            {{ '%.1f'|format(p.risk_score) if p.risk_score is number else p.risk_score }}%
+                        </strong></td>
+                        <td><span class="tag tag-{% if p.risk_score >= 70 %}critical{% elif p.risk_score >= 55 %}high{% elif p.risk_score >= 40 %}medium{% else %}low{% endif %}">{{ p.risk_level or '-' }}</span></td>
+                        <td>{{ p.created_at[:16] if p.created_at else '-' }}</td>
+                        <td>
+                            <a href="/result/{{ p.id }}" class="btn btn-blue" style="padding:4px 12px;font-size:12px">查看详情</a>
+                            <a href="/api/report/{{ p.id }}" class="btn btn-green" style="padding:4px 12px;font-size:12px;margin-left:4px">下载报告</a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p style="text-align:center;color:#95a5a6;padding:30px 0;font-size:15px">
+            暂无筛查记录<br>
+            <a href="/screening" style="color:#3498db;text-decoration:none;margin-top:8px;display:inline-block">点击这里开始第一次筛查 →</a>
+        </p>
+        {% endif %}
+    </div>
+
+</div>
+
+<script src="/static/js/app.js"></script>
+<script>loadStats();</script>
+</body>
+</html>

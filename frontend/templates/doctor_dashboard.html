@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}医生工作台 - IDSS{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <h2 class="fw-bold">🏥 医生工作台</h2>
+            <p class="text-muted">欢迎回来，{{ user.real_name or user.username }} 医生</p>
+        </div>
+    </div>
+
+    <!-- 统计卡片 -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="stat-card stat-card-primary">
+                <i class="bi bi-people"></i>
+                <h3>{{ stats.total or 0 }}</h3>
+                <p>总筛查人数</p>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card stat-card-warning">
+                <i class="bi bi-exclamation-triangle"></i>
+                <h3>{{ (stats.medium or 0) + (stats.high or 0) + (stats.critical or 0) }}</h3>
+                <p>需关注（中/高/极高危）</p>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card stat-card-danger">
+                <i class="bi bi-heart-pulse"></i>
+                <h3>{{ (stats.high or 0) + (stats.critical or 0) }}</h3>
+                <p>高风险患者</p>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="stat-card stat-card-success">
+                <i class="bi bi-bell"></i>
+                <h3>{{ unread_count or 0 }}</h3>
+                <p>未读通知</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- 快速操作 -->
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">快速操作</div>
+                <div class="card-body">
+                    <div class="d-grid gap-3">
+                        <a href="/screening" class="btn btn-primary btn-lg">
+                            <i class="bi bi-clipboard-plus"></i> 新筛查评估
+                        </a>
+                        <a href="/doctor/patients" class="btn btn-outline-primary">
+                            <i class="bi bi-people"></i> 患者管理
+                        </a>
+                        <a href="/patient/screening" class="btn btn-outline-success">
+                            <i class="bi bi-person-plus"></i> 指导患者自查
+                        </a>
+                        <a href="/doctor/notifications" class="btn btn-outline-warning">
+                            <i class="bi bi-bell"></i> 查看通知
+                            {% if unread_count and unread_count > 0 %}
+                            <span class="badge bg-danger">{{ unread_count }}</span>
+                            {% endif %}
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 医生建议 -->
+            <div class="card mt-3">
+                <div class="card-header">📝 医嘱提示</div>
+                <div class="card-body">
+                    <p class="small text-muted mb-2">以下情况建议开具医嘱：</p>
+                    <ul class="small mb-0">
+                        <li>风险评分 ≥ 60%（中高风险）</li>
+                        <li>DR 分级 ≥ 2级（中度NPDR及以上）</li>
+                        <li>FPG ≥ 7.0 mmol/L 或 HbA1c ≥ 6.5%</li>
+                        <li>患者主动请求指导</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- 最近筛查记录 -->
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span>📋 最近筛查记录</span>
+                    <a href="/doctor/patients" class="btn btn-sm btn-outline-primary">查看全部</a>
+                </div>
+                <div class="card-body">
+                    {% if patients and patients|length > 0 %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>患者</th>
+                                    <th>日期</th>
+                                    <th>来源</th>
+                                    <th>风险评分</th>
+                                    <th>风险等级</th>
+                                    <th>DR分级</th>
+                                    <th>医嘱</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for p in patients[:8] %}
+                                <tr {% if p.risk_score and p.risk_score >= 70 %}class="table-danger"{% endif %}>
+                                    <td>
+                                        <strong>{{ p.name or '-' }}</strong>
+                                        {% if p.phone %}<br><small class="text-muted">{{ p.phone }}</small>{% endif %}
+                                    </td>
+                                    <td>{{ p.created_at[:10] if p.created_at else '-' }}</td>
+                                    <td>
+                                        {% if p.user_id %}
+                                        <span class="badge bg-info" title="患者自助筛查"><i class="bi bi-person"></i> 自查</span>
+                                        {% else %}
+                                        <span class="badge bg-secondary">医生录入</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <strong {% if p.risk_score and p.risk_score >= 70 %}class="text-danger"{% endif %}>
+                                            {{ "%.1f"|format(p.risk_score) if p.risk_score else '-' }}%
+                                        </strong>
+                                    </td>
+                                    <td>
+                                        {% set level = p.risk_level or '' %}
+                                        <span class="risk-badge {% if '低' in level %}risk-low{% elif '中' in level %}risk-medium{% elif '高' in level and '极' not in level %}risk-high{% else %}risk-critical{% endif %}">
+                                            {{ level }}
+                                        </span>
+                                    </td>
+                                    <td>
+                                        {% if p.dr_label %}
+                                        <span class="badge bg-info">{{ p.dr_label }}</span>
+                                        {% else %}
+                                        <span class="text-muted">-</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if p.doctor_advice %}
+                                        <i class="bi bi-check-circle text-success" title="已开具医嘱"></i>
+                                        {% else %}
+                                        <i class="bi bi-dash-circle text-muted" title="未开具"></i>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <a href="/doctor/patient/{{ p.id }}" class="btn btn-sm btn-outline-primary">
+                                            <i class="bi bi-eye"></i> 查看
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    {% else %}
+                    <div class="text-center py-5">
+                        <i class="bi bi-inbox" style="font-size: 3rem; color: #bdc3c7;"></i>
+                        <p class="text-muted mt-3">暂无筛查记录</p>
+                        <a href="/screening" class="btn btn-primary mt-2">
+                            <i class="bi bi-plus-circle"></i> 开始第一个筛查
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 风险分布图 -->
+            {% if patients and patients|length > 0 %}
+            <div class="card mt-3">
+                <div class="card-header">📊 风险分布</div>
+                <div class="card-body">
+                    <div class="row text-center">
+                        <div class="col-3">
+                            <h3 class="text-success">{{ stats.low or 0 }}</h3>
+                            <small class="text-muted">低风险</small>
+                        </div>
+                        <div class="col-3">
+                            <h3 class="text-warning">{{ stats.medium or 0 }}</h3>
+                            <small class="text-muted">中风险</small>
+                        </div>
+                        <div class="col-3">
+                            <h3 class="text-danger">{{ stats.high or 0 }}</h3>
+                            <small class="text-muted">高风险</small>
+                        </div>
+                        <div class="col-3">
+                            <h3 class="text-dark">{{ stats.critical or 0 }}</h3>
+                            <small class="text-muted">极高危</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% endblock %}

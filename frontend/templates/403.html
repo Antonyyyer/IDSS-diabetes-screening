@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+
+{% block title %}权限不足 - IDSS{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="row justify-content-center align-items-center" style="min-height: 80vh;">
+        <div class="col-md-6 text-center">
+            <i class="bi bi-shield-x" style="font-size: 5rem; color: #e74c3c;"></i>
+            <h1 class="mt-4 mb-3">403 - 权限不足</h1>
+            <p class="text-muted mb-4">
+                抱歉，您当前登录的角色（<strong>{{ role }}</strong>）没有权限访问此页面。
+            </p>
+            
+            <div class="alert alert-warning text-start">
+                <h6><i class="bi bi-info-circle"></i> 角色权限说明</h6>
+                <ul class="mb-0 mt-2">
+                    <li><strong>患者</strong>：可进行自助筛查、查看自己的报告、接收医生医嘱</li>
+                    <li><strong>医生</strong>：可查看所有患者、进行筛查评估、开具医嘱</li>
+                    <li><strong>管理员</strong>：可管理用户、审批注册、查看系统概览</li>
+                </ul>
+            </div>
+            
+            <div class="d-grid gap-2 col-md-6 mx-auto mt-4">
+                <a href="/" class="btn btn-primary">
+                    <i class="bi bi-house-door"></i> 返回首页
+                </a>
+                <button onclick="logout()" class="btn btn-outline-secondary">
+                    <i class="bi bi-box-arrow-right"></i> 切换账号
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

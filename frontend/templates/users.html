@@ -1,0 +1,445 @@
+{% extends "base.html" %}
+
+{% block title %}用户管理 - IDSS{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12 d-flex justify-content-between align-items-center">
+            <div>
+                <h2 class="fw-bold">👥 用户管理</h2>
+                <p class="text-muted">管理系统所有用户账号</p>
+            </div>
+            <div>
+                <button class="btn btn-primary" onclick="showAddUserModal()">
+                    <i class="bi bi-person-plus"></i> 添加用户
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 统计概览 -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card text-center p-3">
+                <h3 class="text-primary">{{ users|length }}</h3>
+                <small class="text-muted">总用户数</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center p-3">
+                <h3 class="text-success">{{ users|selectattr('role', 'equalto', 'patient')|list|length }}</h3>
+                <small class="text-muted">患者</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center p-3">
+                <h3 class="text-warning">{{ users|selectattr('role', 'equalto', 'doctor')|list|length }}</h3>
+                <small class="text-muted">医生</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card text-center p-3">
+                <h3 class="text-danger">{{ users|selectattr('role', 'equalto', 'admin')|list|length }}</h3>
+                <small class="text-muted">管理员</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- 待审批用户 -->
+    {% if pending and pending|length > 0 %}
+    <div class="card mb-4">
+        <div class="card-header bg-warning text-dark">
+            <i class="bi bi-hourglass"></i> 待审批用户 ({{ pending|length }})
+        </div>
+        <div class="card-body p-0">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>用户名</th>
+                        <th>真实姓名</th>
+                        <th>角色</th>
+                        <th>申请时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for u in pending %}
+                    <tr>
+                        <td><strong>{{ u.username }}</strong></td>
+                        <td>{{ u.real_name or '-' }}</td>
+                        <td>
+                            {% if u.role == 'doctor' %}
+                            <span class="role-badge role-doctor">医生</span>
+                            {% else %}
+                            <span class="role-badge role-patient">患者</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ u.created_at[:10] if u.created_at else '-' }}</td>
+                        <td>
+                            <button class="btn btn-sm btn-success" onclick="approveUser({{ u.id }}, this)">
+                                <i class="bi bi-check"></i> 通过
+                            </button>
+                            <button class="btn btn-sm btn-danger" onclick="rejectUser({{ u.id }}, this)">
+                                <i class="bi bi-x"></i> 拒绝
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- 用户列表 -->
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <span><i class="bi bi-people-fill"></i> 全部用户</span>
+            <div class="input-group" style="width: 300px;">
+                <span class="input-group-text"><i class="bi bi-search"></i></span>
+                <input type="text" class="form-control" placeholder="搜索用户名或姓名..." id="userSearch" oninput="filterUsers()">
+            </div>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0" id="usersTable">
+                    <thead class="table-light">
+                        <tr>
+                            <th>ID</th>
+                            <th>用户名</th>
+                            <th>真实姓名</th>
+                            <th>角色</th>
+                            <th>手机号</th>
+                            <th>邮箱</th>
+                            <th>状态</th>
+                            <th>创建时间</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for u in users %}
+                        <tr data-search="{{ (u.username or '')|lower }} {{ (u.real_name or '')|lower }}">
+                            <td>{{ u.id }}</td>
+                            <td><strong>{{ u.username }}</strong></td>
+                            <td>{{ u.real_name or '-' }}</td>
+                            <td>
+                                {% if u.role == 'admin' %}
+                                <span class="role-badge role-admin">管理员</span>
+                                {% elif u.role == 'doctor' %}
+                                <span class="role-badge role-doctor">医生</span>
+                                {% else %}
+                                <span class="role-badge role-patient">患者</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ u.phone or '-' }}</td>
+                            <td>{{ u.email or '-' }}</td>
+                            <td>
+                                {% if u.status == 1 %}
+                                <span class="badge bg-success">正常</span>
+                                {% else %}
+                                <span class="badge bg-warning">待审批</span>
+                                {% endif %}
+                            </td>
+                            <td>{{ u.created_at[:10] if u.created_at else '-' }}</td>
+                            <td>
+                                <button class="btn btn-sm btn-outline-primary" onclick="showChangePasswordModal({{ u.id }}, '{{ u.username }}')">
+                                    <i class="bi bi-key"></i>
+                                </button>
+                                <button class="btn btn-sm btn-outline-danger" onclick="deleteUser({{ u.id }}, '{{ u.username }}', this)">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 添加用户模态框 -->
+<div class="modal fade" id="addUserModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">添加新用户</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="addUserForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">用户名 <span class="text-danger">*</span></label>
+                        <input type="text" class="form-control" name="username" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">密码 <span class="text-danger">*</span></label>
+                        <input type="password" class="form-control" name="password" required minlength="6">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">真实姓名</label>
+                        <input type="text" class="form-control" name="real_name">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">角色 <span class="text-danger">*</span></label>
+                        <select class="form-select" name="role" required>
+                            <option value="patient">患者</option>
+                            <option value="doctor">医生</option>
+                            <option value="admin">管理员</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">手机号</label>
+                        <input type="tel" class="form-control" name="phone">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">邮箱</label>
+                        <input type="email" class="form-control" name="email">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">确认添加</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- 修改密码模态框 -->
+<div class="modal fade" id="changePasswordModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">修改密码 - <span id="changePwUsername"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="changePasswordForm">
+                <input type="hidden" name="user_id" id="changePwUserId">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">新密码 <span class="text-danger">*</span></label>
+                        <input type="password" class="form-control" name="new_password" required minlength="6">
+                        <small class="text-muted">至少6位字符</small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary">确认修改</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function filterUsers() {
+    const keyword = document.getElementById('userSearch').value.toLowerCase();
+    const rows = document.querySelectorAll('#usersTable tbody tr');
+    rows.forEach(row => {
+        const searchData = row.dataset.search;
+        row.style.display = searchData.includes(keyword) ? '' : 'none';
+    });
+}
+
+function showAddUserModal() {
+    const modal = new bootstrap.Modal(document.getElementById('addUserModal'));
+    modal.show();
+}
+
+async function approveUser(userId, btn) {
+    if (!confirm('确认通过该用户的注册申请？')) return;
+    btn.disabled = true;
+    try {
+        const res = await fetch(`/api/users/${userId}/approve`, { method: 'PUT' });
+        const data = await res.json();
+        if (data.success) location.reload();
+        else { alert('操作失败：' + data.message); btn.disabled = false; }
+    } catch (err) {
+        alert('网络错误：' + err.message);
+        btn.disabled = false;
+    }
+}
+
+async function rejectUser(userId, btn) {
+    if (!confirm('确认拒绝该注册申请？此操作将删除申请记录。')) return;
+    btn.disabled = true;
+    try {
+        const res = await fetch(`/api/users/${userId}/reject`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) location.reload();
+        else { alert('操作失败：' + data.message); btn.disabled = false; }
+    } catch (err) {
+        alert('网络错误：' + err.message);
+        btn.disabled = false;
+    }
+}
+
+function showChangePasswordModal(userId, username) {
+    document.getElementById('changePwUserId').value = userId;
+    document.getElementById('changePwUsername').textContent = username;
+    const modal = new bootstrap.Modal(document.getElementById('changePasswordModal'));
+    modal.show();
+}
+
+async function deleteUser(userId, username, btn) {
+    if (!confirm(`确认删除用户 "${username}"？此操作不可恢复！`)) return;
+    btn.disabled = true;
+    try {
+        const res = await fetch(`/api/users/${userId}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) location.reload();
+        else { alert('删除失败：' + data.message); btn.disabled = false; }
+    } catch (err) {
+        alert('网络错误：' + err.message);
+        btn.disabled = false;
+    }
+}
+
+// 表单提交
+document.getElementById('addUserForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    const formData = new FormData(e.target);
+    const data = {
+        username: formData.get('username').trim(),
+        password: formData.get('password'),
+        real_name: formData.get('real_name').trim(),
+        role: formData.get('role'),
+        phone: formData.get('phone').trim(),
+        email: formData.get('email').trim()
+    };
+    try {
+        const res = await fetch('/api/users', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(data)
+        });
+        const result = await res.json();
+        if (result.success) {
+            btn.innerHTML = '<i class="bi bi-check-circle"></i> 添加成功';
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            alert('添加失败：' + result.message);
+            btn.disabled = false;
+        }
+    } catch (err) {
+        alert('网络错误：' + err.message);
+        btn.disabled = false;
+    }
+});
+
+document.getElementById('changePasswordForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    const userId = document.getElementById('changePwUserId').value;
+    const formData = new FormData(e.target);
+    try {
+        const res = await fetch(`/api/users/${userId}/password`, {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ new_password: formData.get('new_password') })
+        });
+        const result = await res.json();
+        if (result.success) {
+            alert('密码修改成功！');
+            location.reload();
+        } else {
+            alert('修改失败：' + result.message);
+            btn.disabled = false;
+        }
+    } catch (err) {
+        alert('网络错误：' + err.message);
+        btn.disabled = false;
+    }
+});
+
+// ==================== 医患关系管理 ====================
+async function loadDoctorPatientInfo() {
+    try {
+        const [countRes, listRes] = await Promise.all([
+            fetch('/api/admin/doctor-patient-count'),
+            fetch('/api/admin/patient-doctor-list')
+        ]);
+        const countData = await countRes.json();
+        const listData = await listRes.json();
+        if (!countData.success || !listData.success) return;
+
+        // 渲染医生患者数卡片
+        const cardsDiv = document.getElementById('doctorCountCards');
+        cardsDiv.innerHTML = countData.data.map(d => `
+            <div class="col-md-3 mb-2">
+                <div class="card card-body p-2 small">
+                    <strong>${d.real_name || d.username}</strong>
+                    <span class="badge bg-primary">${d.patient_count} 名患者</span>
+                </div>
+            </div>
+        `).join('');
+
+        // 填充医生下拉框
+        const doctorSelect = document.getElementById('doctorSelect');
+        doctorSelect.innerHTML = countData.data.map(d =>
+            `<option value="${d.doctor_id}">${d.real_name || d.username}（${d.patient_count}人）</option>`
+        ).join('');
+
+        // 填充未绑定医生的患者下拉框
+        const unassigned = listData.data.filter(p => !p.doctor_id);
+        const patientSelect = document.getElementById('unassignedPatientSelect');
+        if (unassigned.length === 0) {
+            patientSelect.innerHTML = '<option value="">所有患者已分配</option>';
+        } else {
+            patientSelect.innerHTML = unassigned.map(p =>
+                `<option value="${p.patient_user_id}">${p.patient_name || p.patient_username}</option>`
+            ).join('');
+        }
+    } catch (err) {
+        console.error('加载医患关系失败：', err);
+    }
+}
+
+async function assignPatient() {
+    const patientId = document.getElementById('unassignedPatientSelect').value;
+    const doctorId = document.getElementById('doctorSelect').value;
+    if (!patientId || !doctorId) { alert('请选择患者和医生'); return; }
+    try {
+        const res = await fetch('/api/admin/set-patient-doctor', {
+            method: 'PUT',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({patient_user_id: parseInt(patientId), doctor_id: parseInt(doctorId)})
+        });
+        const data = await res.json();
+        if (data.success) {
+            alert('分配成功！');
+            loadDoctorPatientInfo();
+        } else {
+            alert('分配失败：' + data.message);
+        }
+    } catch (err) {
+        alert('网络错误：' + err.message);
+    }
+}
+
+async function redistributePatients() {
+    if (!confirm('确认将未绑定医生的患者均匀分配给所有医生？')) return;
+    try {
+        const res = await fetch('/api/admin/redistribute-patients', {method: 'POST'});
+        const data = await res.json();
+        if (data.success) {
+            alert(data.message);
+            loadDoctorPatientInfo();
+        } else {
+            alert('分配失败：' + data.message);
+        }
+    } catch (err) {
+        alert('网络错误：' + err.message);
+    }
+}
+
+// 页面加载时获取医患关系数据
+document.addEventListener('DOMContentLoaded', loadDoctorPatientInfo);
+</script>
+
+{% endblock %}

@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Logs
+*.log
+
+# Database (uncomment to ignore)
+# backend/data/idss.db
+
+# Screenshots (not needed in repo)
+backend/screenshots/
+
+# Reports
+backend/reports/*
+!backend/reports/.gitkeep
+
+# OS
+Thumbs.db
+.DS_Store
+
+# IDE
+.vscode/
+.idea/

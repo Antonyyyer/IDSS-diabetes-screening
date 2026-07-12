@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}IDSS 智能糖尿病筛查系统{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary-color: #1a3c5e;
+            --secondary-color: #3498db;
+            --success-color: #27ae60;
+            --warning-color: #f39c12;
+            --danger-color: #e74c3c;
+            --light-bg: #f0f4f8;
+            --sidebar-width: 220px;
+            --card-radius: 14px;
+            --transition-speed: 0.25s;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: linear-gradient(135deg, #f0f4f8 0%, #e8eef3 100%);
+            min-height: 100vh;
+        }
+
+        /* ========== 顶部导航 ========== */
+        .navbar {
+            background: linear-gradient(135deg, #1a3c5e 0%, #2c5282 100%) !important;
+            box-shadow: 0 2px 20px rgba(26,60,94,0.25);
+            padding: 0.5rem 1.5rem;
+        }
+        .navbar-brand {
+            font-weight: 800;
+            font-size: 1.35rem;
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .navbar-brand i {
+            font-size: 1.5rem;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.15); }
+        }
+
+        /* ========== 侧边栏 ========== */
+        .sidebar {
+            min-height: calc(100vh - 56px);
+            background: linear-gradient(180deg, #1a3c5e 0%, #0f2740 100%);
+            color: white;
+            padding: 24px 0;
+            box-shadow: 2px 0 15px rgba(0,0,0,0.1);
+        }
+        .sidebar .section-label {
+            padding: 8px 24px;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            color: rgba(255,255,255,0.35);
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        .sidebar .nav-link {
+            color: rgba(255,255,255,0.72);
+            padding: 11px 24px;
+            margin: 3px 12px;
+            border-radius: 10px;
+            transition: all var(--transition-speed) ease;
+            font-size: 0.92rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 500;
+        }
+        .sidebar .nav-link i {
+            font-size: 1.1rem;
+            width: 22px;
+            text-align: center;
+        }
+        .sidebar .nav-link:hover {
+            background: rgba(255,255,255,0.12);
+            color: #fff;
+            transform: translateX(4px);
+        }
+        .sidebar .nav-link.active {
+            background: rgba(52,152,219,0.35);
+            color: #fff;
+            font-weight: 700;
+            box-shadow: 0 2px 8px rgba(52,152,219,0.3);
+        }
+
+        /* ========== 主内容区 ========== */
+        .main-content {
+            padding: 28px 32px;
+            animation: fadeIn 0.4s ease;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ========== 卡片 ========== */
+        .card {
+            border: none;
+            border-radius: var(--card-radius);
+            box-shadow: 0 2px 16px rgba(0,0,0,0.06);
+            margin-bottom: 20px;
+            transition: box-shadow var(--transition-speed);
+            background: #fff;
+        }
+        .card:hover {
+            box-shadow: 0 4px 24px rgba(0,0,0,0.1);
+        }
+        .card-header {
+            background: #fff;
+            border-bottom: 1px solid #eef2f7;
+            font-weight: 700;
+            font-size: 0.95rem;
+            padding: 14px 20px;
+            border-radius: var(--card-radius) var(--card-radius) 0 0 !important;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .card-body {
+            padding: 20px;
+        }
+
+        /* ========== 统计卡片 ========== */
+        .stat-card {
+            border-radius: var(--card-radius);
+            padding: 24px 20px;
+            color: #fff;
+            position: relative;
+            overflow: hidden;
+            transition: transform var(--transition-speed), box-shadow var(--transition-speed);
+            cursor: default;
+        }
+        .stat-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+        }
+        .stat-card::after {
+            content: '';
+            position: absolute;
+            top: -30px; right: -30px;
+            width: 100px; height: 100px;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.1);
+        }
+        .stat-card i {
+            font-size: 2rem;
+            opacity: 0.75;
+            position: relative;
+            z-index: 1;
+        }
+        .stat-card h3 {
+            font-size: 2.2rem;
+            font-weight: 800;
+            margin: 8px 0 2px;
+            position: relative;
+            z-index: 1;
+        }
+        .stat-card p {
+            opacity: 0.85;
+            margin: 0;
+            font-size: 0.9rem;
+            position: relative;
+            z-index: 1;
+        }
+        .stat-card-primary { background: linear-gradient(135deg, #3498db, #2980b9); }
+        .stat-card-success { background: linear-gradient(135deg, #27ae60, #1e8449); }
+        .stat-card-warning { background: linear-gradient(135deg, #f39c12, #d68910); }
+        .stat-card-danger  { background: linear-gradient(135deg, #e74c3c, #c0392b); }
+
+        /* ========== 按钮优化 ========== */
+        .btn {
+            border-radius: 8px;
+            font-weight: 600;
+            padding: 9px 20px;
+            transition: all var(--transition-speed) ease;
+            border: none;
+        }
+        .btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        .btn:active {
+            transform: translateY(0);
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            border: none;
+        }
+        .btn-primary:hover { background: linear-gradient(135deg, #2980b9, #2471a3); }
+        .btn-success {
+            background: linear-gradient(135deg, #27ae60, #1e8449);
+            border: none;
+        }
+        .btn-success:hover { background: linear-gradient(135deg, #1e8449, #196f3d); }
+        .btn-outline-primary {
+            border: 2px solid #3498db;
+            color: #3498db;
+            background: transparent;
+        }
+        .btn-outline-primary:hover {
+            background: #3498db;
+            color: #fff;
+        }
+        .btn-lg {
+            padding: 12px 28px;
+            font-size: 1rem;
+            border-radius: 10px;
+        }
+
+        /* ========== 风险标签 ========== */
+        .risk-badge {
+            display: inline-block;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            letter-spacing: 0.3px;
+        }
+        .risk-low      { background: #d5f5e3; color: #1e8449; }
+        .risk-medium   { background: #fef9e7; color: #b7950b; }
+        .risk-high     { background: #fadbd8; color: #c0392b; }
+        .risk-critical { background: #c0392b; color: #fff; }
+
+        /* ========== 角色标签 ========== */
+        .role-badge {
+            padding: 3px 10px;
+            border-radius: 10px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+        }
+        .role-patient { background: #d4e6f1; color: #1a5276; }
+        .role-doctor  { background: #fef9e7; color: #b7950b; }
+        .role-admin   { background: #fadbd8; color: #922b21; }
+
+        /* ========== 表格美化 ========== */
+        .table {
+            border-radius: var(--card-radius);
+            overflow: hidden;
+        }
+        .table thead th {
+            font-weight: 700;
+            font-size: 0.85rem;
+            letter-spacing: 0.3px;
+            border-bottom: 2px solid #dee2e6;
+            padding: 12px 16px;
+        }
+        .table tbody td {
+            padding: 10px 16px;
+            vertical-align: middle;
+        }
+        .table-hover tbody tr:hover {
+            background: #f0f7ff;
+        }
+
+        /* ========== 表单美化 ========== */
+        .form-control, .form-select {
+            border-radius: 8px;
+            border: 1.5px solid #dce3ea;
+            padding: 10px 14px;
+            transition: all var(--transition-speed);
+            font-size: 0.92rem;
+        }
+        .form-control:focus, .form-select:focus {
+            border-color: #3498db;
+            box-shadow: 0 0 0 3px rgba(52,152,219,0.15);
+        }
+        .form-label {
+            font-weight: 600;
+            font-size: 0.85rem;
+            color: #34495e;
+            margin-bottom: 6px;
+        }
+
+        /* ========== 面包屑 ========== */
+        .breadcrumb {
+            background: transparent;
+            padding: 0;
+            margin: 0;
+        }
+        .breadcrumb-item a {
+            color: #3498db;
+            text-decoration: none;
+            font-weight: 500;
+        }
+        .breadcrumb-item.active {
+            color: #7f8c8d;
+        }
+
+        /* ========== 通知Badge ========== */
+        .navbar .badge {
+            font-size: 0.6rem;
+            padding: 3px 6px;
+            animation: badgePulse 2s infinite;
+        }
+        @keyframes badgePulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.2); }
+        }
+
+        /* ========== 响应式 ========== */
+        @media (max-width: 768px) {
+            .sidebar { min-height: auto; padding: 12px 0; }
+            .main-content { padding: 16px; }
+            .stat-card h3 { font-size: 1.6rem; }
+        }
+
+        /* ========== 空状态 ========== */
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+        }
+        .empty-state i {
+            font-size: 3.5rem;
+            color: #bdc3c7;
+            margin-bottom: 16px;
+        }
+        .empty-state h4 {
+            color: #7f8c8d;
+            font-weight: 600;
+        }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- 导航栏 -->
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/">
+                <i class="bi bi-heart-pulse"></i> IDSS 智能糖尿病筛查系统
+            </a>
+            {% if session.logged_in %}
+            <div class="d-flex align-items-center gap-3">
+                {% if role != 'admin' and unread_count is defined %}
+                <a href="{% if role == 'patient' %}/patient/notifications{% else %}/doctor/notifications{% endif %}"
+                   class="text-white position-relative" style="text-decoration:none;">
+                    <i class="bi bi-bell-fill" style="font-size:1.15rem;"></i>
+                    {% if unread_count and unread_count > 0 %}
+                    <span class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger">
+                        {{ unread_count }}
+                    </span>
+                    {% endif %}
+                </a>
+                {% endif %}
+                <span class="text-white" style="font-size:0.9rem;">
+                    <i class="bi bi-person-circle"></i>
+                    {{ user_name }}
+                    <span class="role-badge role-{{ role }}">
+                        {% if role == 'patient' %}患者{% elif role == 'doctor' %}医生{% else %}管理员{% endif %}
+                    </span>
+                </span>
+                <button class="btn btn-sm" style="background:rgba(255,255,255,0.12);color:#fff;border:1px solid rgba(255,255,255,0.2);border-radius:8px;" onclick="logout()">
+                    <i class="bi bi-box-arrow-right"></i> 退出
+                </button>
+            </div>
+            {% endif %}
+        </div>
+    </nav>
+
+    {% if session.logged_in %}
+    <div class="container-fluid">
+        <div class="row g-0">
+            <!-- 侧边栏 -->
+            <div class="col-md-2 sidebar">
+                {% if role == 'patient' %}
+                    <div class="section-label">患者中心</div>
+                    <a href="/patient/dashboard" class="nav-link {% if request.path == '/patient/dashboard' %}active{% endif %}">
+                        <i class="bi bi-house-door-fill"></i> 首页
+                    </a>
+                    <a href="/patient/screening" class="nav-link {% if request.path == '/patient/screening' %}active{% endif %}">
+                        <i class="bi bi-clipboard2-plus"></i> 自助筛查
+                    </a>
+                    <a href="/patient/reports" class="nav-link {% if '/patient/report' in request.path or request.path == '/patient/reports' %}active{% endif %}">
+                        <i class="bi bi-file-medical"></i> 我的报告
+                    </a>
+                    <a href="/patient/consultations" class="nav-link {% if request.path == '/patient/consultations' %}active{% endif %}">
+                        <i class="bi bi-chat-dots"></i> 医疗咨询
+                    </a>
+                    <a href="/patient/notifications" class="nav-link {% if request.path == '/patient/notifications' %}active{% endif %}">
+                        <i class="bi bi-bell"></i> 通知
+                        {% if unread_count and unread_count > 0 %}
+                        <span class="badge bg-danger ms-auto">{{ unread_count }}</span>
+                        {% endif %}
+                    </a>
+                    <a href="/profile" class="nav-link {% if request.path == '/profile' %}active{% endif %}">
+                        <i class="bi bi-gear"></i> 个人设置
+                    </a>
+                {% elif role == 'doctor' %}
+                    <div class="section-label">医生工作站</div>
+                    <a href="/doctor/dashboard" class="nav-link {% if request.path == '/doctor/dashboard' %}active{% endif %}">
+                        <i class="bi bi-speedometer2"></i> 工作台
+                    </a>
+                    <a href="/doctor/patients" class="nav-link {% if '/doctor/patient' in request.path or request.path == '/doctor/patients' %}active{% endif %}">
+                        <i class="bi bi-people-fill"></i> 患者管理
+                    </a>
+                    <a href="/screening" class="nav-link {% if request.path == '/screening' %}active{% endif %}">
+                        <i class="bi bi-clipboard-data"></i> 新筛查
+                    </a>
+                    <a href="/doctor/consultations" class="nav-link {% if request.path == '/doctor/consultations' %}active{% endif %}">
+                        <i class="bi bi-chat-square-dots"></i> 咨询管理
+                    </a>
+                    <a href="/doctor/notifications" class="nav-link {% if request.path == '/doctor/notifications' %}active{% endif %}">
+                        <i class="bi bi-bell"></i> 通知
+                        {% if unread_count and unread_count > 0 %}
+                        <span class="badge bg-danger ms-auto">{{ unread_count }}</span>
+                        {% endif %}
+                    </a>
+                    <a href="/profile" class="nav-link {% if request.path == '/profile' %}active{% endif %}">
+                        <i class="bi bi-gear"></i> 个人设置
+                    </a>
+                {% elif role == 'admin' %}
+                    <div class="section-label">系统管理</div>
+                    <a href="/admin/dashboard" class="nav-link {% if request.path == '/admin/dashboard' %}active{% endif %}">
+                        <i class="bi bi-speedometer2"></i> 系统概览
+                    </a>
+                    <a href="/users" class="nav-link {% if request.path == '/users' %}active{% endif %}">
+                        <i class="bi bi-people-fill"></i> 用户管理
+                    </a>
+                    <a href="/admin/logs" class="nav-link {% if request.path == '/admin/logs' %}active{% endif %}">
+                        <i class="bi bi-journal-text"></i> 系统日志
+                    </a>
+                    <a href="/profile" class="nav-link {% if request.path == '/profile' %}active{% endif %}">
+                        <i class="bi bi-gear"></i> 个人设置
+                    </a>
+                {% endif %}
+            </div>
+
+            <!-- 主内容区 -->
+            <div class="col-md-10 main-content">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        {% for category, message in messages %}
+                        <div class="alert alert-{{ category }} alert-dismissible fade show shadow-sm" role="alert" style="border-radius:10px;">
+                            {{ message }}
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                        {% endfor %}
+                    {% endif %}
+                {% endwith %}
+
+                {% block content %}{% endblock %}
+            </div>
+        </div>
+    </div>
+    {% else %}
+        {% block auth_content %}{% endblock %}
+    {% endif %}
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        function logout() {
+            fetch('/api/logout', { method: 'POST' })
+                .then(() => window.location.href = '/login');
+        }
+        setTimeout(() => {
+            document.querySelectorAll('.alert').forEach(alert => {
+                bootstrap.Alert.getOrCreateInstance(alert)?.close();
+            });
+        }, 4000);
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

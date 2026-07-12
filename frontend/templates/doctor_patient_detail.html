@@ -1,0 +1,499 @@
+{% extends "base.html" %}
+
+{% block title %}{{ patient.name }} 的详情 - IDSS{% endblock %}
+
+{% block extra_css %}
+<style>
+    .risk-circle {
+        width: 150px;
+        height: 150px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+        margin: 0 auto 20px;
+    }
+    
+    .shap-bar {
+        height: 25px;
+        border-radius: 5px;
+        margin-bottom: 8px;
+        position: relative;
+        transition: width 0.5s;
+    }
+    
+    .prescription-form {
+        background: #f8f9fa;
+        border-radius: 12px;
+        padding: 20px;
+    }
+    
+    .screening-record-card {
+        border-left: 4px solid #3498db;
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin-bottom: 10px;
+        background: #f8f9fa;
+    }
+    .screening-record-card.self-check {
+        border-left-color: #27ae60;
+        background: #f0faf4;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- 返回按钮 -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <button class="btn btn-outline-secondary btn-sm" onclick="history.back()">
+                <i class="bi bi-arrow-left"></i> 返回上一页
+            </button>
+        </div>
+    </div>
+    
+    <div class="row mb-4">
+        <div class="col-12">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="/doctor/dashboard">工作台</a></li>
+                    <li class="breadcrumb-item"><a href="/doctor/patients">患者管理</a></li>
+                    <li class="breadcrumb-item active">{{ patient.name }} 的评估报告</li>
+                </ol>
+            </nav>
+        </div>
+    </div>
+
+    <!-- 患者信息头部 -->
+    <div class="card mb-4">
+        <div class="card-body">
+            <div class="row align-items-center">
+                <div class="col-md-3 text-center">
+                    {% set score = patient.risk_score or 0 %}
+                    {% set color = '#27ae60' if score < 30 else ('#f39c12' if score < 60 else ('#e74c3c' if score < 80 else '#c0392b')) %}
+                    <div class="risk-circle" style="background: conic-gradient({{ color }} 0% {{ score }}%, #ecf0f1 {{ score }}% 100%);">
+                        <div style="width: 110px; height: 110px; border-radius: 50%; background: white; display: flex; align-items: center; justify-content: center; flex-direction: column;">
+                            <span style="font-size: 2rem; font-weight: bold; color: {{ color }};">{{ "%.1f"|format(score) }}%</span>
+                            <small class="text-muted">风险评分</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-9">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <small class="text-muted">患者姓名</small>
+                            <p class="fw-bold fs-5">{{ patient.name }}</p>
+                        </div>
+                        <div class="col-md-3">
+                            <small class="text-muted">性别/年龄</small>
+                            <p class="fw-bold">{{ patient.gender or '-' }} / {{ patient.age or '-' }}岁</p>
+                        </div>
+                        <div class="col-md-3">
+                            <small class="text-muted">联系电话</small>
+                            <p class="fw-bold">{{ patient.phone or '-' }}</p>
+                        </div>
+                        <div class="col-md-3">
+                            <small class="text-muted">评估时间</small>
+                            <p class="fw-bold">{{ patient.created_at or '-' }}</p>
+                        </div>
+                    </div>
+                    <div class="row mt-2">
+                        <div class="col-md-4">
+                            <small class="text-muted">风险等级</small>
+                            <p>
+                                {% set level = patient.risk_level or '' %}
+                                <span class="risk-badge {% if '低' in level %}risk-low{% elif '中' in level %}risk-medium{% elif '高' in level and '极' not in level %}risk-high{% else %}risk-critical{% endif %}">
+                                    {{ level }}
+                                </span>
+                            </p>
+                        </div>
+                        <div class="col-md-4">
+                            <small class="text-muted">DR分级</small>
+                            <p class="fw-bold">{{ patient.dr_label or '未检测' }}</p>
+                        </div>
+                        <div class="col-md-4">
+                            <small class="text-muted">关联账号</small>
+                            <p>
+                                {% if patient.user_id %}
+                                <span class="badge bg-success"><i class="bi bi-check-circle"></i> 已关联（含自查记录）</span>
+                                {% else %}
+                                <span class="badge bg-secondary">未关联</span>
+                                {% endif %}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <!-- 左侧：临床指标 & SHAP分析 & 所有筛查记录 -->
+        <div class="col-md-8">
+            <!-- 临床指标 -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <i class="bi bi-clipboard-data"></i> 临床指标详情
+                </div>
+                <div class="card-body">
+                    {% set feats = patient.features or {} %}
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead>
+                                <tr>
+                                    <th>指标</th>
+                                    <th>数值</th>
+                                    <th>参考范围</th>
+                                    <th>状态</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td>空腹血糖 (FPG)</td>
+                                    <td class="fw-bold">{{ "%.2f"|format(feats.fpg) if feats.fpg else '-' }} mmol/L</td>
+                                    <td>3.9-6.1</td>
+                                    <td>
+                                        {% if feats.fpg and feats.fpg > 6.1 %}
+                                        <span class="badge bg-danger">偏高</span>
+                                        {% else %}
+                                        <span class="badge bg-success">正常</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td>糖化血红蛋白 (HbA1c)</td>
+                                    <td class="fw-bold">{{ "%.2f"|format(feats.hba1c) if feats.hba1c else '-' }} %</td>
+                                    <td>4.0-6.0</td>
+                                    <td>
+                                        {% if feats.hba1c and feats.hba1c > 6.0 %}
+                                        <span class="badge bg-danger">偏高</span>
+                                        {% else %}
+                                        <span class="badge bg-success">正常</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% if feats.bmi %}
+                                <tr>
+                                    <td>BMI</td>
+                                    <td class="fw-bold">{{ "%.1f"|format(feats.bmi) }}</td>
+                                    <td>18.5-24.0</td>
+                                    <td>
+                                        {% if feats.bmi < 18.5 %}
+                                        <span class="badge bg-warning">偏瘦</span>
+                                        {% elif feats.bmi > 24 %}
+                                        <span class="badge bg-warning">偏胖</span>
+                                        {% else %}
+                                        <span class="badge bg-success">正常</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endif %}
+                                {% if feats.sbp %}
+                                <tr>
+                                    <td>收缩压 (SBP)</td>
+                                    <td class="fw-bold">{{ feats.sbp }} mmHg</td>
+                                    <td>90-140</td>
+                                    <td>
+                                        {% if feats.sbp > 140 %}
+                                        <span class="badge bg-danger">偏高</span>
+                                        {% else %}
+                                        <span class="badge bg-success">正常</span>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endif %}
+                                {% if feats.family_history %}
+                                <tr>
+                                    <td>家族史</td>
+                                    <td colspan="3"><span class="badge bg-warning">有糖尿病家族史</span></td>
+                                </tr>
+                                {% endif %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 该患者所有筛查记录（含自查） -->
+            {% if all_screenings and all_screenings|length > 0 %}
+            <div class="card mb-4">
+                <div class="card-header">
+                    <i class="bi bi-clock-history"></i> 该患者所有筛查记录
+                    <span class="badge bg-info">{{ all_screenings|length }} 条</span>
+                </div>
+                <div class="card-body">
+                    {% for rec in all_screenings %}
+                    <div class="screening-record-card {% if rec.user_id %}self-check{% endif %}">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <strong>{{ rec.name }}</strong>
+                                <span class="badge {% if rec.user_id %}bg-success{% else %}bg-secondary{% endif %} ms-2">
+                                    {% if rec.user_id %}<i class="bi bi-person"></i> 自查{% else %}医生录入{% endif %}
+                                </span>
+                                <span class="risk-badge ms-2 {% if '低' in (rec.risk_level or '') %}risk-low{% elif '中' in (rec.risk_level or '') %}risk-medium{% elif '高' in (rec.risk_level or '') and '极' not in (rec.risk_level or '') %}risk-high{% else %}risk-critical{% endif %}">
+                                    {{ rec.risk_level or '-' }}
+                                </span>
+                                {% if rec.doctor_advice %}
+                                <span class="badge bg-success ms-1"><i class="bi bi-prescription2"></i> 已开医嘱</span>
+                                {% endif %}
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-bold {% if rec.risk_score and rec.risk_score >= 70 %}text-danger{% endif %}">
+                                    {{ "%.1f"|format(rec.risk_score) if rec.risk_score else '-' }}%
+                                </div>
+                                <small class="text-muted">{{ rec.created_at[:16] if rec.created_at else '' }}</small>
+                            </div>
+                        </div>
+                        {% if rec.dr_label %}
+                        <div class="mt-1"><small class="text-info">DR分级：{{ rec.dr_label }}</small></div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- SHAP分析 -->
+            {% if shap_list and shap_list|length > 0 %}
+            <div class="card mb-4">
+                <div class="card-header">
+                    <i class="bi bi-bar-chart-line"></i> SHAP 特征贡献分析
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small mb-3">以下特征对该患者的糖尿病风险评估贡献最大：</p>
+                    {% for item in shap_list %}
+                    {% set contrib = item.contribution or 0 %}
+                    {% set abs_contrib = contrib|abs %}
+                    {% set bar_color = '#e74c3c' if contrib > 0 else '#27ae60' %}
+                    {% set bar_width = (abs_contrib * 100)|round %}
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span>{{ item.feature or '' }}</span>
+                            <span style="color: {{ bar_color }}; font-weight: bold;">
+                                {{ "%.3f"|format(contrib) }}
+                                {% if contrib > 0 %}↑{% else %}↓{% endif %}
+                            </span>
+                        </div>
+                        <div style="background: #ecf0f1; border-radius: 5px; overflow: hidden; height: 25px;">
+                            <div class="shap-bar" style="width: {{ [bar_width, 5]|max }}%; background: {{ bar_color }}; 
+                                 margin-left: {% if contrib < 0 %}{{ (50 - bar_width/2)|round }}%{% else %}50%{% endif %};
+                                 height: 100%;"></div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- 眼底分析 -->
+            {% if patient.dr_json and patient.dr_json.has_data %}
+            <div class="card mb-4">
+                <div class="card-header">
+                    <i class="bi bi-eye"></i> 眼底 DR 分级结果
+                </div>
+                <div class="card-body">
+                    {% set dr = patient.dr_json %}
+                    <div class="row">
+                        {% if dr.left %}
+                        <div class="col-md-6 mb-3">
+                            <h6>左眼 (Left)</h6>
+                            <p class="mb-1"><strong>分级：</strong>{{ dr.left.grade_label or '-' }}</p>
+                            <p class="mb-1"><strong>置信度：</strong>{{ "%.1f"|format(dr.left.confidence * 100) if dr.left.confidence else '-' }}%</p>
+                        </div>
+                        {% endif %}
+                        {% if dr.right %}
+                        <div class="col-md-6 mb-3">
+                            <h6>右眼 (Right)</h6>
+                            <p class="mb-1"><strong>分级：</strong>{{ dr.right.grade_label or '-' }}</p>
+                            <p class="mb-1"><strong>置信度：</strong>{{ "%.1f"|format(dr.right.confidence * 100) if dr.right.confidence else '-' }}%</p>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% if dr.combined %}
+                    <div class="alert alert-primary mt-3">
+                        <h6><i class="bi bi-diagram-3"></i> 综合分级结果</h6>
+                        <p class="mb-1"><strong>最终分级：</strong>{{ dr.combined.final_label or '-' }}</p>
+                        <p class="mb-0 small">{{ dr.combined.final_description or '' }}</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- 右侧：开医嘱 & 历史医嘱 -->
+        <div class="col-md-4">
+            <!-- 新建筛查（医生可从患者详情页直接开检查） -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <i class="bi bi-clipboard-plus"></i> 新建筛查
+                </div>
+                <div class="card-body">
+                    <p class="small text-muted mb-2">为该患者创建新的筛查评估，结果将自动关联到该患者名下。</p>
+                    <a href="/screening?patient_user_id={{ patient.user_id or '' }}&patient_name={{ (patient.name or '')|urlencode }}"
+                       class="btn btn-primary w-100 mb-2" style="text-decoration:none;text-align:center;display:block">
+                        <i class="bi bi-plus-circle"></i> 新建筛查评估
+                    </a>
+                    <a href="/screening" class="btn btn-outline-secondary w-100"
+                       style="text-decoration:none;text-align:center;display:block">
+                        <i class="bi bi-person-plus"></i> 为其他患者新建筛查
+                    </a>
+                </div>
+            </div>
+
+            <!-- 开具医嘱表单（仅主治医生） -->
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span><i class="bi bi-prescription2"></i> 开具医嘱</span>
+                    {% if is_my_patient %}
+                    <span class="badge bg-success"><i class="bi bi-check-circle"></i> 我的患者</span>
+                    {% else %}
+                    <span class="badge bg-secondary">非绑定患者</span>
+                    {% endif %}
+                </div>
+                <div class="card-body">
+                    {% if is_my_patient %}
+                    <div class="alert alert-info small mb-3">
+                        <i class="bi bi-info-circle"></i> 您可以为该患者开具医嘱，提交后将通知患者查看。
+                    </div>
+                    <div class="prescription-form">
+                        <form id="prescriptionForm">
+                            <input type="hidden" name="patient_id" value="{{ patient.id }}">
+                            
+                            <div class="mb-3">
+                                <label class="form-label">诊断意见</label>
+                                <textarea class="form-control" name="diagnosis" rows="3" 
+                                          placeholder="输入初步诊断意见..."></textarea>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">医嘱建议 <span class="text-danger">*</span></label>
+                                <textarea class="form-control" name="advice" rows="5" required
+                                          placeholder="输入详细的医嘱建议，包括用药指导、生活方式干预、复查建议等..."></textarea>
+                                <small class="text-muted">此项为必填，将通知患者查看</small>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <label class="form-label">复诊日期</label>
+                                <input type="date" class="form-control" name="follow_up_date">
+                            </div>
+                            
+                            <div class="d-grid">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="bi bi-send"></i> 提交医嘱
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                    {% else %}
+                    <div class="alert alert-warning">
+                        <h6><i class="bi bi-exclamation-triangle"></i> 无法开具医嘱</h6>
+                        <p class="mb-1 small">该患者尚未将您设为主治医生，您只能查看报告但不能开具医嘱。</p>
+                        <hr>
+                        <p class="mb-0 small">
+                            <strong>解决方法：</strong><br>
+                            1. 请患者在其首页"我的主治医生"中选择您<br>
+                            2. 或在咨询中建议患者绑定您为主治医生
+                        </p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 历史医嘱 -->
+            {% if prescriptions and prescriptions|length > 0 %}
+            <div class="card">
+                <div class="card-header">
+                    <i class="bi bi-clock-history"></i> 历史医嘱
+                </div>
+                <div class="card-body">
+                    {% for rx in prescriptions %}
+                    <div class="card mb-3" style="border-left: 4px solid #3498db;">
+                        <div class="card-body p-3">
+                            <div class="d-flex justify-content-between mb-2">
+                                <small class="text-primary fw-bold">
+                                    <i class="bi bi-person"></i> {{ rx.doctor_name or '医生' }}
+                                </small>
+                                <small class="text-muted">{{ rx.created_at[:10] if rx.created_at else '' }}</small>
+                            </div>
+                            {% if rx.diagnosis %}
+                            <p class="small mb-1"><strong>诊断：</strong>{{ rx.diagnosis }}</p>
+                            {% endif %}
+                            <p class="small mb-2">{{ rx.advice }}</p>
+                            {% if rx.follow_up_date %}
+                            <div class="pt-2" style="border-top: 1px solid #eee;">
+                                <small class="text-primary">
+                                    <i class="bi bi-calendar-event"></i> 复诊：{{ rx.follow_up_date }}
+                                </small>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            <!-- 操作按钮 -->
+            <div class="d-grid gap-2 mt-3">
+                <a href="/api/report/{{ patient.id }}" class="btn btn-primary">
+                    <i class="bi bi-download"></i> 下载PDF报告
+                </a>
+                <a href="/doctor/patients" class="btn btn-outline-secondary">
+                    <i class="bi bi-arrow-left"></i> 返回患者列表
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// 医嘱表单提交（仅当医生是主治医生时表单才存在）
+const prescriptionForm = document.getElementById('prescriptionForm');
+if (prescriptionForm) {
+    prescriptionForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const btn = e.target.querySelector('button[type="submit"]');
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 提交中...';
+        
+        const formData = new FormData(e.target);
+        const data = {
+            patient_id: formData.get('patient_id'),
+            diagnosis: formData.get('diagnosis'),
+            advice: formData.get('advice'),
+            follow_up_date: formData.get('follow_up_date')
+        };
+        
+        try {
+            const res = await fetch('/api/prescription', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(data)
+            });
+            
+            const result = await res.json();
+            
+            if (result.success) {
+                btn.innerHTML = '<i class="bi bi-check-circle"></i> 提交成功';
+                setTimeout(() => {
+                    location.reload();
+                }, 1000);
+            } else {
+                alert('提交失败：' + result.message);
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-send"></i> 提交医嘱';
+            }
+        } catch (err) {
+            alert('网络错误：' + err.message);
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-send"></i> 提交医嘱';
+        }
+    });
+}
+</script>
+
+{% endblock %}

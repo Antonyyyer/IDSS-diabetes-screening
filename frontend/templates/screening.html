@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>新建筛查 - IDSS 智能糖尿病筛查系统</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .dual-layout { display:grid;grid-template-columns:1fr 380px;gap:20px; }
+        @media(max-width:900px){ .dual-layout{grid-template-columns:1fr} }
+        .form-section-title { font-size:15px;font-weight:600;margin:16px 0 10px;padding:6px 0; }
+        .form-section-title.s1 { color:#2874a6;border-bottom:1px solid #d6eaf8; }
+        .form-section-title.s2 { color:#c0392b;border-bottom:1px solid #fadbd8; }
+        .form-section-title.s3 { color:#27ae60;border-bottom:1px solid #d5f5e3; }
+        .form-section-title.s4 { color:#f39c12;border-bottom:1px solid #fef9e7; }
+        .form-section-title.s5 { color:#8e44ad;border-bottom:1px solid #f5eef8; }
+        .result-inline { background:#fff;border-radius:12px;padding:20px;box-shadow:0 2px 12px rgba(0,0,0,.06);position:sticky;top:76px;min-height:300px; }
+        .result-empty { text-align:center;color:#bdc3c7;padding:60px 20px; }
+        .result-empty .icon { font-size:48px;margin-bottom:12px; }
+        .gauge-wrap { width:130px;height:130px;margin:0 auto;position:relative; }
+        .gauge-circle { width:100%;height:100%;border-radius:50%;display:flex;align-items:center;justify-content:center; }
+        .gauge-inner { width:90px;height:90px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;flex-direction:column; }
+        .gauge-inner .pct { font-size:24px;font-weight:800;color:#2c3e50; }
+        .gauge-inner .lbl { font-size:11px;color:#7f8c8d; }
+        .dr-inline { margin-top:14px;padding-top:12px;border-top:1px solid #eee; }
+        .dr-inline .title { font-size:13px;color:#6c3483;font-weight:600;margin-bottom:6px; }
+    </style>
+</head>
+<body>
+
+<!-- 导航栏 -->
+<nav class="navbar">
+    <div class="logo">🩺 IDSS <span>智能糖尿病筛查系统</span></div>
+    <div style="display:flex;align-items:center;gap:16px">
+        <div class="nav-links">
+            <a href="/doctor/dashboard">← 返回工作台</a>
+            <a href="/screening" style="color:#f39c12;font-weight:600">新建筛查</a>
+            <a href="/doctor/patients">患者管理</a>
+            <a href="/profile">个人设置</a>
+        </div>
+        <div class="user-info">
+            <span style="font-size:12px;background:{% if session.get('role')=='admin' %}#1a5276{% elif session.get('role')=='doctor' %}#2e86c1{% else %}#27ae60{% endif %};
+                  color:#fff;padding:2px 8px;border-radius:10px;margin-right:6px">
+                {{ '管理员' if session.get('role')=='admin' else ('医生' if session.get('role')=='doctor' else '患者') }}
+            </span>
+            {{ session.get('user_name', user_name) }} |
+            <a href="#" onclick="doLogout()" style="color:#f39c12;margin-left:8px;text-decoration:none">退出</a>
+        </div>
+    </div>
+</nav>
+
+<div class="main-container">
+    <div class="dual-layout">
+
+        <!-- 左侧：筛查表单 -->
+        <div class="card">
+            <div class="card-title">🔬 新筛查评估</div>
+
+            <form id="screeningForm" enctype="multipart/form-data">
+                <!-- 基本信息 -->
+                <div class="form-section-title s1">📋 基本信息</div>
+
+                <!-- 关联已有患者（医生可见） -->
+                <div class="form-group" id="linkPatientWrap" style="display:none">
+                    <label>关联已有患者账号（选填，关联后筛查记录将出现在该患者名下）</label>
+                    <select name="patient_user_id" id="patientUserSelect" class="form-control" onchange="onLinkPatientChange()">
+                        <option value="">-- 不关联（独立记录）--</option>
+                    </select>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>患者姓名 <span class="required">*</span></label>
+                        <input type="text" name="name" id="inputName" required placeholder="必填">
+                    </div>
+                    <div class="form-group">
+                        <label>性别</label>
+                        <select name="gender" id="inputGender">
+                            <option value="1" selected>男</option>
+                            <option value="0">女</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>年龄 <span class="required">*</span></label>
+                        <input type="number" name="age" id="inputAge" min="1" max="120" required placeholder="必填">
+                    </div>
+                </div>
+                <div class="form-grid" style="grid-template-columns:1fr 1fr">
+                    <div class="form-group">
+                        <label>联系电话</label>
+                        <input type="tel" name="phone" id="inputPhone" placeholder="可选">
+                    </div>
+                    <div></div>
+                </div>
+
+                <!-- 核心指标 -->
+                <div class="form-section-title s2">⚡ 核心指标（必填）</div>
+                <div class="form-grid" style="grid-template-columns:1fr 1fr">
+                    <div class="form-group">
+                        <label>空腹血糖 FPG (mmol/L) <span class="required">*</span></label>
+                        <input type="number" step="0.01" name="fpg" placeholder="3.9-7.0" required>
+                        <span style="font-size:11px;color:#95a5a6">正常范围：3.9-6.1 mmol/L</span>
+                    </div>
+                    <div class="form-group">
+                        <label>糖化血红蛋白 HbA1c (%) <span class="required">*</span></label>
+                        <input type="number" step="0.01" name="hba1c" placeholder="4.0-6.0" required>
+                        <span style="font-size:11px;color:#95a5a6">正常范围：4.0-6.0%</span>
+                    </div>
+                </div>
+
+                <!-- 扩展指标 -->
+                <div class="form-section-title s3">📊 扩展指标（选填）</div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>BMI (kg/m²)</label>
+                        <input type="number" step="0.01" name="bmi" placeholder="18.5-24">
+                    </div>
+                    <div class="form-group">
+                        <label>收缩压 SBP (mmHg)</label>
+                        <input type="number" name="sbp" placeholder="90-140">
+                    </div>
+                    <div class="form-group">
+                        <label>舒张压 DBP (mmHg)</label>
+                        <input type="number" name="dbp" placeholder="60-90">
+                    </div>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>腰围 (cm)</label>
+                        <input type="number" step="0.01" name="waist" placeholder="60-150">
+                    </div>
+                    <div class="form-group">
+                        <label>总胆固醇 TC (mmol/L)</label>
+                        <input type="number" step="0.01" name="tc" placeholder="2.8-5.2">
+                    </div>
+                    <div class="form-group">
+                        <label>甘油三酯 TG (mmol/L)</label>
+                        <input type="number" step="0.01" name="tg" placeholder="0.4-1.7">
+                    </div>
+                </div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>高密度脂蛋白 HDL (mmol/L)</label>
+                        <input type="number" step="0.01" name="hdl" placeholder="0.8-1.8">
+                    </div>
+                    <div class="form-group">
+                        <label>低密度脂蛋白 LDL (mmol/L)</label>
+                        <input type="number" step="0.01" name="ldl" placeholder="1.0-3.4">
+                    </div>
+                    <div></div>
+                </div>
+
+                <!-- 生活习惯 -->
+                <div class="form-section-title s4">🏃 生活习惯</div>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>糖尿病家族史</label>
+                        <select name="family_history">
+                            <option value="0" selected>无</option>
+                            <option value="1">有</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>吸烟</label>
+                        <select name="smoking">
+                            <option value="0" selected>不吸</option>
+                            <option value="1">已戒</option>
+                            <option value="2">吸烟</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>饮酒</label>
+                        <select name="drinking">
+                            <option value="0" selected>不饮</option>
+                            <option value="1">偶尔</option>
+                            <option value="2">经常</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-grid" style="grid-template-columns:repeat(2,1fr)">
+                    <div class="form-group">
+                        <label>高血压</label>
+                        <select name="hypertension">
+                            <option value="0" selected>无</option>
+                            <option value="1">有</option>
+                        </select>
+                    </div>
+                    <div></div>
+                </div>
+
+                <!-- 眼底图像 -->
+                <div class="form-section-title s5">👁️ 眼底图像（选填，可提升评估准确性）</div>
+                <div class="form-grid" style="grid-template-columns:1fr 1fr">
+                    <div class="form-group">
+                        <label>左眼眼底图</label>
+                        <input type="file" name="fundus_left" accept="image/*">
+                        <span style="font-size:11px;color:#95a5a6">支持 JPG/PNG</span>
+                    </div>
+                    <div class="form-group">
+                        <label>右眼眼底图</label>
+                        <input type="file" name="fundus_right" accept="image/*">
+                        <span style="font-size:11px;color:#95a5a6">支持 JPG/PNG</span>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-blue btn-lg" style="width:100%;margin-top:14px">
+                    🔍 开始智能评估
+                </button>
+            </form>
+        </div>
+
+        <!-- 右侧：结果面板 -->
+        <div class="result-inline" id="resultPanel">
+            <div class="result-empty">
+                <div class="icon">📊</div>
+                <p style="font-size:14px;color:#95a5a6">填写左侧表单后<br>点击"开始智能评估"</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="/static/js/app.js"></script>
+<script>
+document.getElementById('screeningForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const btn = e.target.querySelector('button[type="submit"]');
+    const originalText = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '⏳ AI双引擎分析中...';
+    btn.style.background = '#95a5a6';
+    
+    const resultPanel = document.getElementById('resultPanel');
+    resultPanel.innerHTML = `
+        <div style="text-align:center;padding:40px 20px">
+            <div class="spinner" style="margin:0 auto 16px"></div>
+            <p style="color:#555;font-size:14px;margin-bottom:4px">正在分析临床指标...</p>
+            <span style="font-size:12px;color:#95a5a6">XGBoost + EfficientNet-B4 双引擎推理中</span>
+        </div>
+    `;
+    
+    try {
+        const formData = new FormData(e.target);
+        const res = await fetch('/api/predict', {
+            method: 'POST',
+            body: formData
+        });
+        
+        if (res.status === 401) {
+            alert('登录已过期，请重新登录！');
+            window.location.href = '/login';
+            return;
+        }
+        
+        const data = await res.json();
+        
+        if (data.success) {
+            const riskScore = data.xgboost.risk_score;
+            const riskLevel = data.final_conclusion.risk_label;
+            
+            let badgeClass = 'badge-low';
+            let gaugeBg = '#27ae60';
+            if (riskLevel === '中风险') { badgeClass = 'badge-medium'; gaugeBg = '#f39c12'; }
+            else if (riskLevel === '高风险') { badgeClass = 'badge-high'; gaugeBg = '#e67e22'; }
+            else if (riskLevel === '极高危') { badgeClass = 'badge-critical'; gaugeBg = '#e74c3c'; }
+            
+            let drInfo = '';
+            if (data.fundus && data.fundus.has_data) {
+                const dr = data.fundus.combined;
+                drInfo = `
+                    <div class="dr-inline">
+                        <div class="title">👁️ 眼底DR分级结果</div>
+                        <p style="margin:4px 0;font-size:15px;font-weight:700;color:${dr.final_color || '#6c3483'}">
+                            ${dr.final_label}
+                        </p>
+                        <p style="font-size:12px;color:#7f8c8d;margin:0">${dr.final_description || ''}</p>
+                        <p style="font-size:11px;color:#95a5a6;margin:4px 0 0">
+                            主导眼：${dr.dominant_eye || '-'}
+                            ${dr.requires_review ? '<span style="color:#e74c3c;font-weight:600"> ⚠ 建议复核</span>' : ''}
+                        </p>
+                    </div>
+                `;
+            }
+            
+            resultPanel.innerHTML = `
+                <div style="text-align:center">
+                    <div class="gauge-wrap">
+                        <div class="gauge-circle" style="background:conic-gradient(${gaugeBg} 0% ${riskScore}%, #ecf0f1 ${riskScore}% 100%)">
+                            <div class="gauge-inner">
+                                <span class="pct">${riskScore.toFixed(1)}%</span>
+                                <span class="lbl">风险评分</span>
+                            </div>
+                        </div>
+                    </div>
+                    <span class="risk-level-badge ${badgeClass}" style="margin-top:10px;display:inline-block">${riskLevel}</span>
+                    
+                    <div style="margin-top:14px;padding:10px 14px;background:#eaf2f8;border-radius:8px;font-size:13px;color:#2c3e50;line-height:1.6;text-align:left">
+                        💡 ${data.xgboost.recommendation || ''}
+                    </div>
+                    ${drInfo}
+                    <div style="display:flex;flex-direction:column;gap:8px;margin-top:14px">
+                        <a href="/result/${data.patient_id}" class="btn btn-blue" style="text-decoration:none;justify-content:center;width:100%">
+                            📋 查看完整报告
+                        </a>
+                        <a href="/api/report/${data.patient_id}" class="btn btn-green" style="text-decoration:none;justify-content:center;width:100%">
+                            📥 下载PDF报告
+                        </a>
+                    </div>
+                </div>
+            `;
+            
+            btn.innerHTML = '✅ 评估完成';
+            btn.style.background = '#27ae60';
+            setTimeout(() => {
+                btn.disabled = false;
+                btn.innerHTML = '🔄 重新评估';
+                btn.style.background = '#2874a6';
+            }, 3000);
+        } else {
+            resultPanel.innerHTML = `
+                <div style="text-align:center;padding:30px 20px;color:#e74c3c">
+                    <div class="icon" style="font-size:36px;margin-bottom:8px">❌</div>
+                    <p style="font-size:14px;margin:0">评估失败：${data.message}</p>
+                </div>
+            `;
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+            btn.style.background = '#2874a6';
+        }
+    } catch (err) {
+        resultPanel.innerHTML = `
+            <div style="text-align:center;padding:30px 20px;color:#e74c3c">
+                <p style="font-size:14px">网络错误：${err.message}</p>
+            </div>
+        `;
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+        btn.style.background = '#2874a6';
+    }
+});
+
+// ========== 关联患者功能 ==========
+async function loadPatientList() {
+    const role = '{{ session.get("role", "patient") }}';
+    if (!['doctor','admin'].includes(role)) return;
+
+    const wrap = document.getElementById('linkPatientWrap');
+    const sel = document.getElementById('patientUserSelect');
+    if (!wrap || !sel) return;
+    wrap.style.display = 'block';
+
+    try {
+        const res = await fetch('/api/doctor/selectable-patients');
+        const data = await res.json();
+        if (data.success && data.data) {
+            data.data.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p.id;
+                opt.textContent = (p.real_name || p.username) + ' (' + p.username + ')' + (p.phone ? ' - ' + p.phone : '');
+                opt.dataset.realName = p.real_name || '';
+                opt.dataset.username = p.username || '';
+                opt.dataset.phone = p.phone || '';
+                sel.appendChild(opt);
+            });
+        }
+    } catch (e) {
+        console.warn('加载患者列表失败', e);
+    }
+
+    // 读取 URL 参数，自动选中关联患者
+    const params = new URLSearchParams(window.location.search);
+    const urlPatientId = params.get('patient_user_id');
+    const urlPatientName = params.get('patient_name') || '';
+    if (urlPatientId) {
+        sel.value = urlPatientId;
+        // 如果下拉框还没加载到该选项（异步），则手动触发 onLinkPatientChange 逻辑
+        if (sel.value === urlPatientId) {
+            onLinkPatientChange();
+        } else {
+            // 手动填入患者信息（从 URL 参数）
+            if (urlPatientName) {
+                const nameInput = document.getElementById('inputName');
+                if (nameInput) { nameInput.value = urlPatientName; nameInput.dataset.autoFill = '1'; }
+            }
+            let hint = document.getElementById('linkedHint');
+            if (!hint) {
+                hint = document.createElement('div');
+                hint.id = 'linkedHint';
+                hint.className = 'alert alert-success small mt-2';
+                sel.parentNode.appendChild(hint);
+            }
+            hint.innerHTML = '<i class="bi bi-check-circle"></i> 已关联患者：' + urlPatientName + '，表单已自动补全，可修改';
+        }
+    }
+}
+
+function onLinkPatientChange() {
+    const sel = document.getElementById('patientUserSelect');
+    const val = sel ? sel.value : '';
+    if (!val) {
+        const hint = document.getElementById('linkedHint');
+        if (hint) hint.remove();
+        return;
+    }
+    fetch('/api/users/' + val)
+        .then(r => r.json())
+        .then(data => {
+            if (data.success && data.data) {
+                const u = data.data;
+                const nameInput = document.getElementById('inputName');
+                const genderSelect = document.getElementById('inputGender');
+                const ageInput = document.getElementById('inputAge');
+                const phoneInput = document.getElementById('inputPhone');
+                if (nameInput && (!nameInput.value || nameInput.dataset.autoFill !== '0')) {
+                    nameInput.value = u.real_name || u.username;
+                    nameInput.dataset.autoFill = '1';
+                }
+                if (ageInput && u.age) {
+                    ageInput.value = u.age;
+                }
+                if (phoneInput && u.phone) {
+                    phoneInput.value = u.phone;
+                }
+                if (genderSelect && u.gender !== undefined && u.gender !== '') {
+                    genderSelect.value = String(u.gender);
+                }
+                let hint = document.getElementById('linkedHint');
+                if (!hint) {
+                    hint = document.createElement('div');
+                    hint.id = 'linkedHint';
+                    hint.className = 'alert alert-success small mt-2';
+                    sel.parentNode.appendChild(hint);
+                }
+                hint.innerHTML = '<i class="bi bi-check-circle"></i> 已关联患者：' + (u.real_name || u.username) + '，表单已自动补全，可修改';
+            }
+        })
+        .catch(() => {});
+}
+
+document.addEventListener('DOMContentLoaded', loadPatientList);
+</script>
+</body>
+</html>

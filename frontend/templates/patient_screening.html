@@ -1,0 +1,294 @@
+{% extends "base.html" %}
+
+{% block title %}自助筛查 - IDSS{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <h2 class="fw-bold">🔬 自助筛查</h2>
+            <p class="text-muted">输入您的临床指标，系统将智能评估糖尿病风险</p>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">📋 临床指标输入</div>
+                <div class="card-body">
+                    <form id="screeningForm" enctype="multipart/form-data">
+                        <!-- 基本信息 -->
+                        <h5 class="mb-3" style="color: #3498db;">
+                            <i class="bi bi-person"></i> 基本信息
+                        </h5>
+                        <div class="row mb-4">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">姓名</label>
+                                <input type="text" class="form-control" name="name" 
+                                       value="{{ user.real_name or '' }}" required>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">性别</label>
+                                <select class="form-select" name="gender">
+                                    <option value="1" selected>男</option>
+                                    <option value="0">女</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">年龄</label>
+                                <input type="number" class="form-control" name="age" 
+                                       value="{{ user.age or '' }}" min="1" max="120" required>
+                            </div>
+                        </div>
+
+                        <!-- 必填指标 -->
+                        <h5 class="mb-3" style="color: #e74c3c;">
+                            <i class="bi bi-exclamation-circle"></i> 核心指标（必填）
+                        </h5>
+                        <div class="row mb-4">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">空腹血糖 (FPG) mmol/L <span class="text-danger">*</span></label>
+                                <input type="number" step="0.01" class="form-control" name="fpg" 
+                                       placeholder="3.9-7.0" required>
+                                <small class="text-muted">正常范围：3.9-6.1 mmol/L</small>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">糖化血红蛋白 (HbA1c) % <span class="text-danger">*</span></label>
+                                <input type="number" step="0.01" class="form-control" name="hba1c" 
+                                       placeholder="4.0-6.0" required>
+                                <small class="text-muted">正常范围：4.0-6.0%</small>
+                            </div>
+                        </div>
+
+                        <!-- 可选指标 -->
+                        <h5 class="mb-3" style="color: #27ae60;">
+                            <i class="bi bi-plus-circle"></i> 扩展指标（选填）
+                        </h5>
+                        <div class="row mb-4">
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">BMI</label>
+                                <input type="number" step="0.01" class="form-control" name="bmi" 
+                                       placeholder="18.5-24">
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">收缩压 (SBP)</label>
+                                <input type="number" class="form-control" name="sbp" 
+                                       placeholder="90-140">
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">舒张压 (DBP)</label>
+                                <input type="number" class="form-control" name="dbp" 
+                                       placeholder="60-90">
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">腰围 (cm)</label>
+                                <input type="number" step="0.01" class="form-control" name="waist" 
+                                       placeholder="60-150">
+                            </div>
+                        </div>
+
+                        <div class="row mb-4">
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">总胆固醇 (TC)</label>
+                                <input type="number" step="0.01" class="form-control" name="tc" 
+                                       placeholder="2.8-5.2">
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">甘油三酯 (TG)</label>
+                                <input type="number" step="0.01" class="form-control" name="tg" 
+                                       placeholder="0.4-1.7">
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">高密度脂蛋白 (HDL)</label>
+                                <input type="number" step="0.01" class="form-control" name="hdl" 
+                                       placeholder="0.8-1.8">
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">低密度脂蛋白 (LDL)</label>
+                                <input type="number" step="0.01" class="form-control" name="ldl" 
+                                       placeholder="1.0-3.4">
+                            </div>
+                        </div>
+
+                        <!-- 生活习惯 -->
+                        <h5 class="mb-3" style="color: #f39c12;">
+                            <i class="bi bi-lifepreserver"></i> 生活习惯
+                        </h5>
+                        <div class="row mb-4">
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">家族史</label>
+                                <select class="form-select" name="family_history">
+                                    <option value="0" selected>无</option>
+                                    <option value="1">有</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">吸烟</label>
+                                <select class="form-select" name="smoking">
+                                    <option value="0" selected>不吸</option>
+                                    <option value="1">已戒</option>
+                                    <option value="2">吸烟</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">饮酒</label>
+                                <select class="form-select" name="drinking">
+                                    <option value="0" selected>不饮</option>
+                                    <option value="1">偶尔</option>
+                                    <option value="2">经常</option>
+                                </select>
+                            </div>
+                            <div class="col-md-3 mb-3">
+                                <label class="form-label">高血压</label>
+                                <select class="form-select" name="hypertension">
+                                    <option value="0" selected>无</option>
+                                    <option value="1">有</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- 眼底图像上传 -->
+                        <h5 class="mb-3" style="color: #9b59b6;">
+                            <i class="bi bi-eye"></i> 眼底图像（选填，可提升评估准确性）
+                        </h5>
+                        <div class="row mb-4">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">左眼眼底图</label>
+                                <input type="file" class="form-control" name="fundus_left" accept="image/*">
+                                <small class="text-muted">支持 JPG/PNG 格式</small>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">右眼眼底图</label>
+                                <input type="file" class="form-control" name="fundus_right" accept="image/*">
+                                <small class="text-muted">支持 JPG/PNG 格式</small>
+                            </div>
+                        </div>
+
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary btn-lg" style="border-radius: 10px;">
+                                <i class="bi bi-search-heart"></i> 开始智能评估
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 结果面板 -->
+        <div class="col-md-4">
+            <div class="card sticky-top" style="top: 20px;">
+                <div class="card-header">📊 评估结果</div>
+                <div class="card-body">
+                    <div id="resultPanel">
+                        <div class="text-center py-5">
+                            <i class="bi bi-clipboard-data" style="font-size: 3rem; color: #bdc3c7;"></i>
+                            <p class="text-muted mt-3">填写左侧表单后点击"开始评估"</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('screeningForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const btn = e.target.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> AI分析中...';
+    
+    const resultPanel = document.getElementById('resultPanel');
+    resultPanel.innerHTML = `
+        <div class="text-center py-4">
+            <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;"></div>
+            <p class="mt-3 mb-0">正在分析临床指标...</p>
+            <small class="text-muted">XGBoost模型推理中</small>
+        </div>
+    `;
+    
+    try {
+        const formData = new FormData(e.target);
+        const res = await fetch('/api/patient/predict', {
+            method: 'POST',
+            body: formData
+        });
+        
+        const data = await res.json();
+        
+        if (data.success) {
+            const riskScore = data.xgboost.risk_score;
+            const riskLevel = data.final_conclusion.risk_label;
+            let badgeClass = 'risk-low';
+            if (riskLevel === '中风险') badgeClass = 'risk-medium';
+            else if (riskLevel === '高风险') badgeClass = 'risk-high';
+            else if (riskLevel === '极高危') badgeClass = 'risk-critical';
+            
+            let drInfo = '';
+            if (data.fundus && data.fundus.has_data) {
+                const dr = data.fundus.combined;
+                drInfo = `
+                    <div class="mt-3 pt-3" style="border-top: 1px solid #eee;">
+                        <h6><i class="bi bi-eye"></i> DR分级结果</h6>
+                        <p class="mb-1"><strong>分级：</strong>${dr.final_label}</p>
+                        <p class="mb-0 small text-muted">${dr.final_description || ''}</p>
+                    </div>
+                `;
+            }
+            
+            resultPanel.innerHTML = `
+                <div class="text-center mb-3">
+                    <div style="width: 120px; height: 120px; border-radius: 50%; 
+                                background: conic-gradient(#3498db 0% ${riskScore}%, #ecf0f1 ${riskScore}% 100%); 
+                                display: flex; align-items: center; justify-content: center; margin: 0 auto;">
+                        <div style="width: 90px; height: 90px; border-radius: 50%; background: white; 
+                                    display: flex; align-items: center; justify-content: center; flex-direction: column;">
+                            <span style="font-size: 1.5rem; font-weight: bold; color: #2c3e50;">${riskScore.toFixed(1)}%</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-center mb-3">
+                    <span class="risk-badge ${badgeClass}" style="font-size: 1rem;">${riskLevel}</span>
+                </div>
+                <div class="alert alert-info small">
+                    <i class="bi bi-info-circle"></i> ${data.xgboost.recommendation || ''}
+                </div>
+                ${drInfo}
+                <div class="d-grid gap-2 mt-3">
+                    <a href="/patient/report/${data.patient_id}" class="btn btn-primary btn-sm">
+                        <i class="bi bi-file-text"></i> 查看详细报告
+                    </a>
+                    <a href="/api/report/${data.patient_id}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-download"></i> 下载PDF报告
+                    </a>
+                </div>
+            `;
+            
+            btn.innerHTML = '<i class="bi bi-check-circle"></i> 评估完成';
+            setTimeout(() => {
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-search-heart"></i> 重新评估';
+            }, 2000);
+        } else {
+            resultPanel.innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="bi bi-x-circle"></i> 评估失败：${data.message}
+                </div>
+            `;
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-search-heart"></i> 开始智能评估';
+        }
+    } catch (err) {
+        resultPanel.innerHTML = `
+            <div class="alert alert-danger">
+                <i class="bi bi-x-circle"></i> 网络错误：${err.message}
+            </div>
+        `;
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-search-heart"></i> 开始智能评估';
+    }
+});
+</script>
+
+{% endblock %}

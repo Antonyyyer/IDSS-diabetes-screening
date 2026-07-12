@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}医疗咨询 - IDSS{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <a href="javascript:history.back()" class="btn btn-outline-secondary btn-sm mb-3">
+        <i class="bi bi-arrow-left"></i> 返回
+    </a>
+
+    <h2 class="fw-bold mb-3">💬 医疗咨询</h2>
+
+    <div class="row">
+        <!-- 左侧：发起新咨询 -->
+        <div class="col-lg-5">
+            <div class="card">
+                <div class="card-header">
+                    <i class="bi bi-pencil-square"></i> 发起新咨询
+                </div>
+                <div class="card-body">
+                    {% if primary_doctor %}
+                    <div class="alert alert-info small mb-3">
+                        <i class="bi bi-info-circle"></i>
+                        您的主治医生：<strong>{{ primary_doctor.real_name }}</strong>
+                        （也可选择其他医生咨询）
+                    </div>
+                    {% endif %}
+
+                    <form id="consultForm">
+                        <div class="mb-3">
+                            <label class="form-label">选择医生 <span class="text-danger">*</span></label>
+                            <select class="form-select" name="doctor_id" required>
+                                <option value="">-- 请选择医生 --</option>
+                                {% for doc in all_doctors %}
+                                <option value="{{ doc.id }}" {% if primary_doctor and primary_doctor.id == doc.id %}selected{% endif %}>
+                                    {{ doc.real_name or doc.username }}
+                                    {% if doc.phone %}（{{ doc.phone }}）{% endif %}
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">咨询标题 <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" name="title" required placeholder="例如：血糖控制方案咨询">
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">咨询内容 <span class="text-danger">*</span></label>
+                            <textarea class="form-control" name="message" rows="5" required
+                                      placeholder="请详细描述您的疑问或症状..."></textarea>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100">
+                            <i class="bi bi-send"></i> 发送咨询
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右侧：咨询历史 -->
+        <div class="col-lg-7">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between">
+                    <span><i class="bi bi-chat-dots"></i> 咨询记录</span>
+                    <span class="badge bg-primary rounded-pill">{{ consultations|length if consultations else 0 }} 条</span>
+                </div>
+                <div class="card-body p-0" style="max-height: 520px; overflow-y: auto;">
+                    {% if consultations %}
+                    {% for c in consultations %}
+                    <div class="p-3 border-bottom">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <strong>{{ c.title }}</strong>
+                                <span class="badge ms-2 {% if c.status == 'pending' %}bg-warning{% elif c.status == 'replied' %}bg-success{% else %}bg-secondary{% endif %}">
+                                    {{ '待回复' if c.status == 'pending' else '已回复' }}
+                                </span>
+                            </div>
+                            <small class="text-muted">{{ c.created_at[:10] if c.created_at else '' }}</small>
+                        </div>
+                        <div class="small text-muted mb-2">
+                            咨询医生：<strong>{{ c.doctor_name or '未知' }}</strong>
+                        </div>
+                        <div class="small bg-light rounded p-2 mb-2">{{ c.message }}</div>
+                        {% if c.reply %}
+                        <div class="small bg-success bg-opacity-10 rounded p-2 border-start border-4 border-success">
+                            <div class="text-success fw-bold mb-1">👨‍⚕️ 医生回复：</div>
+                            {{ c.reply }}
+                            <div class="text-muted mt-1" style="font-size:11px">{{ c.replied_at[:16] if c.replied_at else '' }}</div>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                    {% else %}
+                    <div class="text-center py-4 text-muted">
+                        <i class="bi bi-chat-dots" style="font-size:3rem;"></i>
+                        <p class="mt-2">暂无咨询记录</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById('consultForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    const data = {
+        doctor_id: parseInt(formData.get('doctor_id')),
+        title: formData.get('title').trim(),
+        message: formData.get('message').trim()
+    };
+    
+    const btn = e.target.querySelector('button[type="submit"]');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> 发送中...';
+    
+    try {
+        const res = await fetch('/api/consultation', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(data)
+        });
+        const result = await res.json();
+        if (result.success) {
+            alert('咨询已发送！请等待医生回复。');
+            location.reload();
+        } else {
+            alert('发送失败：' + result.message);
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-send"></i> 发送咨询';
+        }
+    } catch(err) {
+        alert('网络错误：' + err.message);
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-send"></i> 发送咨询';
+    }
+});
+</script>
+{% endblock %}
