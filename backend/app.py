@@ -1806,6 +1806,8 @@ def health_check():
 # ==================== 启动入口 ====================
 
 if __name__ == '__main__':
+    port = int(os.environ.get('PORT', 5000))
+    
     print('=' * 55)
     print('  IDSS 智能糖尿病筛查系统 V6')
     print('  作者: 肖峰 (202301080219)')
@@ -1816,10 +1818,10 @@ if __name__ == '__main__':
     init_db()
     train_model()
     
-    print('\n[系统就绪] 访问 http://localhost:5000')
+    print(f'\n[系统就绪] 访问 http://localhost:{port}')
     print('[管理员] admin / admin123')
     print('[医生]   doctor / doctor123')
     print('[患者]   patient / patient123')
     print('[注册]   患者可自助注册，医生需管理员审批\n')
     
-    app.run(host='0.0.0.0', port=5000, debug=False, use_reloader=False)
+    app.run(host='0.0.0.0', port=port, debug=False, use_reloader=False)

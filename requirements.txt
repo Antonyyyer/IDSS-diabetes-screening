@@ -7,3 +7,4 @@ scikit-learn>=1.4
 reportlab>=4.1
 matplotlib>=3.8
 Pillow>=10.0
+gunicorn>=21.2
